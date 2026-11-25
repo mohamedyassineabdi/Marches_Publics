@@ -1,0 +1,16 @@
+{
+  "status": "seed_unverified_no_live_collection",
+  "sources": [
+    {"id":"haicop_portal","url":"https://www.marchespublics.gov.tn/fr/","scope":"all relevant evolving sections, legal and guidance resources"},
+    {"id":"haicop_legislation","url":"https://www.marchespublics.gov.tn/fr/legislation","scope":"laws, decrees, amendments, orders, circulars"},
+    {"id":"haicop_documentation","url":"https://www.marchespublics.gov.tn/fr/documentation","scope":"guides, models, procedures, manuals"},
+    {"id":"haicop_buyers","url":"https://www.marchespublics.gov.tn/fr/guides-pour-les-acheteurs-publics","scope":"buyer guides"},
+    {"id":"haicop_faq","url":"https://www.marchespublics.gov.tn/fr/faq-84","scope":"paired official questions and answers"},
+    {"id":"haicop_sitemap","url":"https://www.marchespublics.gov.tn/fr/plan-du-site","scope":"discovery incl. news, supplier guides, notices"},
+    {"id":"cgdp","url":"https://cgdp.pm.gov.tn/fr/articles-references-legales/49","scope":"official legal reference links"},
+    {"id":"jort_iort","url":"https://www.iort.gov.tn/","scope":"original official publications; verify URL and access"},
+    {"id":"tuneps","url":"https://www.tuneps.tn/","scope":"public manual and authorized read-only integration"},
+    {"id":"ccag","url":null,"scope":"applicable works, studies and other CCAG versions; identify official publication"},
+    {"id":"afi_internal","url":null,"scope":"authorized manuals, DG notes, decisions, templates, calendars and contracts"}
+  ]
+}

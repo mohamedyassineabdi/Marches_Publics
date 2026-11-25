@@ -1,0 +1,1 @@
+{"phase":"1","tasks":{"requirements":"COMPLETED_BASELINE","inventory":"COMPLETED_ON_UPLOADED_COPIES","source_registry":"COMPLETED_SEED","windows_acl":"BLOCKED_NO_HOST_ACCESS","live_collection":"PENDING_AUTHORIZATION","legal_review":"PENDING_HUMAN_REVIEW","application":"BLOCKED_DATA_FIRST"},"next":"Phase 2 authorized source audit and candidate workbook normalization"}

@@ -1,0 +1,3 @@
+# Initial source registry
+
+Seeded from the working specification (section XV, annex 1 and annex 3) and proposed official sources. See `manifests/source_registry.json`. No website was fetched in this phase and no live scraping was initiated. URLs are entry points, not verified coverage or evidence of current law. Verify official domain, access terms, robots, rate limits, license and authorization before collection. Preserve hashes, capture timestamps, HTTP metadata, language, issuing authority, source type and exact version. Prioritize original JORT publication, amendments and official procurement portal. Do not use informational consolidated mirrors as authoritative substitutes.
