@@ -16,7 +16,7 @@
 {% if prop.retroplanning %}<h3>Rétroplanning</h3><p><b>{{ prop.conclusion }}</b></p>
 <table><tr><th>Étape</th><th>Au plus tard le</th><th>Hypothèse</th></tr>
 {% for e in prop.retroplanning %}<tr><td>{{ e.etape }}</td><td class="num {{ 'danger' if e.depasse }}">{{ fr(e.au_plus_tard) }}</td><td class="doux">{{ e.hypothese }}</td></tr>{% endfor %}</table>{% endif %}
-{% if peut('saisir_passation') and b.statut == 'exprime' %}<form method="post" class="ligne-actions"><input type="hidden" name="id" value="{{ b.id }}">
+{% if peut('lancer_procedure') and b.statut == 'exprime' %}<form method="post" class="ligne-actions"><input type="hidden" name="id" value="{{ b.id }}">
   <button name="action" value="plan">Inscrire au plan prévisionnel</button><button name="action" value="procedure" class="second">Créer la procédure</button>
   <button name="action" value="abandonner" class="second">Abandonner</button></form>{% endif %}
 </div>{% endif %}

@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% block contenu %}
+<div class="entete-page">
+  <div><h1>{{ t('Simulation TUNEPS') }}</h1>
+  <p class="doux">{{ t("Exercice de passation de bout en bout : publication de l'avis, offres d'entreprises fictives, ouverture, évaluation, attribution, signature et notification, avec le contrôle de chaque étape au regard du décret 2014-1039.") }}</p></div>
+  <div class="ligne-actions">{% if peut('publier_avis') %}<a class="bouton" href="/simulation/nouvelle">{{ t('Nouvelle simulation') }}</a>{% endif %}
+    <a class="bouton second" href="/portail" target="_blank" rel="noopener">{{ t('Ouvrir le portail simulé') }} ↗</a></div>
+</div>
+<div class="avert"><b>{{ t('Simulation') }}</b> : {{ t("aucune publication réelle sur TUNEPS, entreprises fictives. Ces données n'apparaissent ni dans le tableau de bord, ni dans les alertes, ni dans l'API.") }}</div>
+
+<div class="carte table-boite"><table>
+<tr><th>{{ t('Référence') }}</th><th>{{ t('Objet') }}</th><th>{{ t('Procédure') }}</th><th class="num">{{ t('Estimation TTC') }}</th><th>{{ t('Publication') }}</th><th>{{ t('Étape') }}</th><th>{{ t('Créée par') }}</th></tr>
+{% for s in sims %}<tr><td><a href="/simulation/{{ s.id }}">{{ reference(s) }}</a></td><td dir="auto">{{ s.objet[:80] }}</td>
+<td>{{ t(TYPES[s.type_procedure]) }}</td><td class="num">{{ montant(s.estimation_ttc) }}</td><td>{{ fr(s.date_publication) }}</td>
+<td><span class="badge">{{ t(ETAPES[s.etape]) }}</span></td><td>{{ s.cree_par }}</td></tr>
+{% else %}<tr><td colspan="7" class="doux">{{ t("Aucune simulation. Demandez à l'assistant de préparer un achat, ou créez-en une.") }}</td></tr>{% endfor %}
+</table></div>
+{% endblock %}

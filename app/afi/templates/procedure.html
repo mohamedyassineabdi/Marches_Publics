@@ -37,11 +37,38 @@
   </div>
 </div>
 
+
+{% set signe = lots|selectattr('date_signature')|list %}
+{% set etapes_proc = [('Plan annuel', p.date_plan), ('Publication TUNEPS', p.date_insertion_tuneps), ('Ouverture des offres', p.date_ouverture), ('Évaluation', p.date_envoi_evaluation), ("Rapport d'évaluation", p.date_rapport_evaluation), ('Signature', signe[0].date_signature if signe else none)] %}
+{% set ns_t = namespace(courante=-1) %}{% for lib, v in etapes_proc %}{% if not v and ns_t.courante < 0 %}{% set ns_t.courante = loop.index0 %}{% endif %}{% endfor %}
+<section class="carte frise" aria-label="Avancement de la procédure">
+  <ol class="frise-etapes">
+    {% for lib, v in etapes_proc %}
+    <li class="frise-etape {{ 'faite' if v else ('courante' if loop.index0 == ns_t.courante else 'a-venir') }}" style="--i:{{ loop.index0 }}">
+      <span class="frise-point" aria-hidden="true">{% if v %}<svg viewBox="0 0 24 24"><path d="m6 12.5 4 4 8-9" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>{% else %}{{ loop.index }}{% endif %}</span>
+      <span class="frise-lib">{{ lib }}</span>
+      <span class="frise-date nombre">{{ fr(v) if v else ('en cours' if loop.index0 == ns_t.courante else '—') }}</span>
+    </li>
+    {% endfor %}
+  </ol>
+  {% set val = (echeances|selectattr('code', 'equalto', 'VAL_FIN')|list)[0] if echeances|selectattr('code', 'equalto', 'VAL_FIN')|list else none %}
+  {% if val and val.depart and val.echeance %}
+  <div class="j120 ton-{{ 'ok' if signe else ('danger' if val.etat in ('escalade', 'depassee') else ('attention' if val.etat in ("aujourd'hui", 'imminente') else 'info')) }}"
+       data-j120 data-debut="{{ val.depart }}" data-fin="{{ val.echeance }}" data-signe="{{ 1 if signe else 0 }}">
+    <div class="j120-tete"><b>Validité des offres ({{ validite[0] }} jours)</b>
+      <span>{% if signe %}contrat signé{% elif val.etat in ('escalade', 'depassee') %}dépassée de {{ val.jours }} jour(s){% elif val.etat == "aujourd'hui" %}expire aujourd'hui{% elif val.jours is not none %}il reste {{ val.jours }} jour(s){% endif %} · fin le <b class="nombre">{{ fr(val.echeance) }}</b></span></div>
+    <div class="j120-piste"><span class="j120-barre"></span><i class="j120-repere" style="left:50%" title="J60"></i><i class="j120-repere" style="left:75%" title="J90"></i></div>
+    <div class="j120-graduation nombre"><span>{{ fr(val.depart) }}</span><span>J60</span><span>J90</span><span>J{{ validite[0] }}</span></div>
+  </div>
+  {% endif %}
+</section>
+
 {% for x in ecarts %}<div class="avert">{{ x }}</div>{% endfor %}
 
 <nav class="onglets no-print" aria-label="Sections de la fiche">
   <a href="#echeances">{{ t('Echeances') }}</a><a href="#organes">Organes et seuil</a><a href="#lots">{{ t('Lots') }}</a><a href="#evenements">{{ t('Evenements') }}</a>
   <a href="#evaluation">Évaluation</a><a href="#documents">{{ t('Documents') }}</a><a href="#pieces">Pièces jointes</a>
+  <a class="onglet-action" href="/procedures/{{ p.id }}/commissions">{{ t('Commissions chargées') }} →</a>
   <a class="onglet-action" href="/procedures/{{ p.id }}/controle">{{ t('Controle du dossier') }} →</a>
 </nav>
 <p class="doux petit-texte">{% if p.source %}Origine : {{ p.source|replace('as .xlsx', 'fichier de suivi des appels d’offres')|replace('- version 1.1.xlsx', 'fichier de suivi des appels d’offres') }}{% endif %}{% if plan %} · ligne n° {{ plan.numero }} du plan annuel ({{ plan.estimation_kdt }} kDT, annonce prévue {{ plan.d_annonce }}){% endif %}{% if p.progression %} · <span dir="auto">{{ p.progression|replace('
@@ -145,4 +172,5 @@
   <div class="large"><button>{{ t('Enregistrer') }}</button></div>
 </form></details>
 {% endif %}
+<script src="/static/fiches.js" defer></script>
 {% endblock %}

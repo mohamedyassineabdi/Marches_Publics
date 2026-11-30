@@ -187,12 +187,23 @@ def cloche(utilisateur, maximum=20, anciennes_max=25):
     sel = alertes_pour(utilisateur, _alertes_de(echeances))
     lues = {r["cle"] for r in db.lignes("SELECT cle FROM notifications_lues WHERE utilisateur=?", utilisateur["login"])}
     elements = [dict(a, cle=cle(a), lu=cle(a) in lues, ton=TONS.get(a["etat"], "info"), quand=quand(a)) for a in sel]
+    elements += [dict(a, lu=a["cle"] in lues, ton=TONS.get(a["etat"], "info")) for a in alertes_commissions(utilisateur)]
     elements.sort(key=lambda e: e["lu"])  # non lues d'abord, ordre d'urgence conserve
     en_cours = {e["cle"] for e in elements}
     anciennes = [h for h in historique(utilisateur, echeances) if h["cle"] not in en_cours]
     return {"elements": elements[:maximum], "autres": max(len(elements) - maximum, 0), "total": len(elements),
             "non_lues": sum(1 for e in elements if not e["lu"]), "perimetre": perimetre(utilisateur["role"]),
             "anciennes": anciennes[:anciennes_max], "nb_anciennes": len(anciennes)}
+
+
+def alertes_commissions(utilisateur):
+    """Alertes de l'espace des commissions (membres lies a leur compte, service des marches, escalade DG)."""
+    from . import suivi_commissions
+    try:
+        return suivi_commissions.alertes_taches(utilisateur)
+    except Exception as e:  # une erreur de suivi ne doit pas empecher l'affichage des pages
+        db.journaliser("systeme", "erreur alertes commissions", "", "", erreur=str(e)[:300])
+        return []
 
 
 def marquer_lues(utilisateur, cles):
@@ -204,10 +215,11 @@ def marquer_lues(utilisateur, cles):
     db.executer("DELETE FROM notifications_lues WHERE utilisateur=? AND lu_le < ?", utilisateur["login"], limite)
 
 
-def composer(utilisateur, alertes):
+def composer(utilisateur, alertes, commissions=None):
     url = db.parametre("url_application", "http://localhost:8000").rstrip("/")
     jour = cal.fr(cal.aujourdhui())
-    sujet = "[AFI marches] %d alerte(s) au %s" % (len(alertes), jour) if alertes else "[AFI marches] Aucune alerte au %s" % jour
+    n = len(alertes) + len(commissions or [])
+    sujet = "[AFI marches] %d alerte(s) au %s" % (n, jour) if n else "[AFI marches] Aucune alerte au %s" % jour
     lignes = ["Bonjour %s," % utilisateur["nom"], "",
               "Récapitulatif des échéances de votre service au %s." % jour, ""]
     groupes = [("escalade", "ESCALADE (Direction Generale)"), ("depassee", "Echeances depassees"),
@@ -225,7 +237,15 @@ def composer(utilisateur, alertes):
                 a["responsable"]))
             lignes.append("  %s%s" % (url, a["lien"]))
         lignes.append("")
-    if not alertes:
+    if commissions:
+        titre = "Commissions : livrables en retard, bloques ou proches de l'echeance"
+        lignes += [titre, "-" * len(titre)]
+        for a in commissions:
+            lignes.append("- %s : %s (%s%s)" % (a["titre"], a["libelle"], a["quand"],
+                                                (", echeance %s" % cal.fr(a["echeance"])) if a["echeance"] else ""))
+            lignes.append("  %s%s" % (url, a["lien"]))
+        lignes.append("")
+    if not alertes and not commissions:
         lignes.append("Aucune echeance depassee, du jour ou imminente pour votre perimetre.")
     lignes += ["", "Message automatique : aucune decision n'est prise par l'application. Le detail de chaque calcul est "
                "consultable dans la page Alertes.", "%s/alertes" % url]
@@ -315,10 +335,11 @@ def envoyer_recapitulatifs(declenche_par="automatique"):
     bilan = {"utilisateurs": 0, "courriels": 0, "echecs": 0, "application": 0}
     for u in db.lignes("SELECT * FROM utilisateurs WHERE actif=1"):
         sel = alertes_pour(u, alertes)
-        if u["role"] in ("admin", "lecteur") and not sel:
+        com = alertes_commissions(u)
+        if u["role"] in ("admin", "lecteur") and not sel and not com:
             continue
         bilan["utilisateurs"] += 1
-        sujet, texte = composer(u, sel)
+        sujet, texte = composer(u, sel, com)
         canal, statut, erreur = "application", "disponible", ""
         if u.get("email") and u.get("recevoir_alertes", 1) and db.parametre("smtp_hote", ""):
             canal = "courriel"
@@ -333,7 +354,7 @@ def envoyer_recapitulatifs(declenche_par="automatique"):
             bilan["application"] += 1
         db.executer("INSERT INTO notifications(date, destinataire, adresse, canal, sujet, contenu, nb_alertes, statut, erreur) "
                     "VALUES (?,?,?,?,?,?,?,?,?)", db.maintenant(), u["login"], u.get("email") or "", canal, sujet, texte,
-                    len(sel), statut, erreur)
+                    len(sel) + len(com), statut, erreur)
     db.executer("INSERT OR REPLACE INTO parametres(cle, valeur, libelle) VALUES ('alertes_dernier_envoi', ?, '')",
                 cal.aujourdhui().isoformat())
     db.journaliser(declenche_par, "recapitulatif des alertes", "notifications", "", donnees=bilan)

@@ -10,7 +10,7 @@
     {% for k, v in NATURES.items() %}<option value="{{ k }}" {{ 'selected' if nature == k }}>{{ libelle(v) }}</option>{% endfor %}</select></div>
   <input type="hidden" name="filtre" value="{{ filtre }}">
   <div><button>{{ t('Filtrer') }}</button> <a class="bouton second" href="/procedures">×</a></div>
-  <div class="a-droite">{% if peut('saisir_passation') %}<a class="bouton" href="/procedures/nouvelle">{{ t('Nouvelle procedure') }}</a>{% endif %}
+  <div class="a-droite">{% if peut('lancer_procedure') %}<a class="bouton" href="/procedures/nouvelle">{{ t('Nouvelle procedure') }}</a>{% endif %}
     <a class="bouton second" href="/export/procedures.csv">Export CSV</a></div>
 </form>
 {% if filtre %}<p class="doux">Filtre : {{ filtre }}</p>{% endif %}
@@ -19,12 +19,12 @@
 {% for p in procedures %}
 <tr>
   <td><a href="/procedures/{{ p.id }}">{{ p.reference or '(sans réf.)' }}</a>{% if p.plan_numero %}<div class="doux">plan n° {{ p.plan_numero }}</div>{% endif %}</td>
-  <td dir="auto">{{ p.objet[:110] }}</td>
+  <td class="col-objet"><span class="clamp2" dir="auto" title="{{ p.objet }}">{{ p.objet[:110] }}</span></td>
   <td class="doux">{{ libelle(NATURES.get(p.nature, p.nature)) }}</td>
   <td class="doux">{{ {'appel_offres': 'AO', 'simplifiee': 'simplifiée', 'consultation': 'consultation'}.get(p.type_procedure, p.type_procedure) }}</td>
   <td>{{ etat(STATUTS[p.statut_calcule]) }}</td>
   <td class="num">{{ fr(p.date_ouverture) }}</td>
-  <td dir="auto">{% for l in p.lots if l.titulaire %}{{ l.titulaire }}{{ ', ' if not loop.last }}{% endfor %}{% if p.lots|selectattr('infructueux')|list %} <span class="badge b-infructueux">{{ p.lots|selectattr('infructueux')|list|length }} infructueux</span>{% endif %}</td>
+  <td class="col-titulaire"><span class="clamp2" dir="auto">{% for l in p.lots if l.titulaire %}{{ l.titulaire }}{{ ', ' if not loop.last }}{% endfor %}{% if p.lots|selectattr('infructueux')|list %} <span class="badge b-infructueux">{{ p.lots|selectattr('infructueux')|list|length }} infructueux</span>{% endif %}</span></td>
   <td class="num">{{ '{:,.3f}'.format(p.montant).replace(',', ' ') if p.montant else '' }}</td>
   <td>{% for a in p.alertes[:2] %}{{ etat(a.etat) }} <span class="doux">{{ libelle(a.libelle) }}</span><br>{% endfor %}</td>
 </tr>

@@ -138,7 +138,7 @@ def installer(app, page, exiger, retour, TPL):
     async def besoins_post(request: Request):
         f = await request.form()
         if f.get("action") in ("plan", "procedure", "abandonner"):
-            u = exiger(request, "saisir_passation")
+            u = exiger(request, "lancer_procedure")
             b = db.ligne("SELECT * FROM besoins WHERE id=?", int(f["id"]))
             prop = programmation.proposer(b["objet"], b["estimation_ttc"], b["lots"], b["date_besoin"], b["nature"])
             if f["action"] == "abandonner":
@@ -284,6 +284,6 @@ def installer(app, page, exiger, retour, TPL):
     @app.get("/droits", response_class=HTMLResponse)
     def droits_page(request: Request):
         u = exiger(request)
-        return page(request, "droits.html", _u=u, DROITS=auth.DROITS, CLASSIFICATION=CLASSIFICATION)
+        return page(request, "droits.html", _u=u, DROITS=auth.DROITS, FONDEMENTS=auth.FONDEMENTS, CLASSIFICATION=CLASSIFICATION)
 
     return app

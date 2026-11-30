@@ -30,8 +30,14 @@
 </form>
 <p class="doux">Niveaux : imminente (dans le délai de rappel de la règle), aujourd'hui, dépassée, escalade (dépassement supérieur au paramètre « escalade_jours », information de la Direction Générale). Chaque alerte affiche son origine, sa date de référence et son calcul.</p>
 {% if alertes %}
+<section class="carte calendrier" data-calendrier aria-label="Calendrier des échéances">
+  <ol class="cal-donnees" hidden>
+    {% for e in alertes if e.actif and e.echeance %}<li data-date="{{ e.echeance }}" data-type="echeance" data-etat="{{ e.etat }}" data-lien="{{ e.lien }}">{{ libelle(e.libelle) }} · {{ (e.titre or '')[:70] }}</li>{% endfor %}
+  </ol>
+</section>
 {{ table_echeances(alertes, fr, CATEGORIES, True) }}
 {% else %}
 <div class="carte"><p class="doux">{% if vue == 'moi' %}Aucune échéance proche ou dépassée pour votre service.{% else %}Aucune alerte.{% endif %}</p></div>
 {% endif %}
+<script src="/static/calendrier.js" defer></script>
 {% endblock %}

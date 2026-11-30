@@ -1,0 +1,61 @@
+{% extends "base.html" %}
+{% block contenu %}
+<p class="fil-ariane"><a href="/espace-commissions">← {{ t('Espace des commissions') }}</a></p>
+<h1>{{ t(tc.mission_info.libelle) }} · <span dir="auto">{{ tc.titre }}</span></h1>
+<div class="ligne-actions">
+  <a class="badge" href="/commissions/{{ tc.commission_id }}">{{ tc.commission.nom }}</a>
+  <a class="badge" href="/procedures/{{ tc.procedure_id }}">{{ t('Fiche de la procédure') }}</a>
+  <span class="badge {{ {'danger': 'b-depassee', 'attention': 'b-attention', 'ok': 'b-respectee'}.get(tc.etat.ton, '') }}">{{ t(tc.etat.libelle) }}{% if tc.etat.jours and tc.etat.code in ('en_retard', 'remis_en_retard') %} · {{ tc.etat.jours }} j{% endif %}</span>
+</div>
+
+<div class="grille2">
+<div class="carte"><h2>{{ t('Livrable attendu') }}</h2>
+<table>
+  <tr><th>{{ t('Document') }}</th><td>{{ t(tc.mission_info.livrable) }}</td></tr>
+  <tr><th>{{ t('Fondement') }}</th><td>{{ tc.mission_info.article }}</td></tr>
+  <tr><th>{{ t('Échéance') }}</th><td>{% if tc.etat.echeance %}<b>{{ fr(tc.etat.echeance) }}</b>{% else %}—{% endif %}<div class="doux">{{ t(tc.etat.fondement) }}</div></td></tr>
+  <tr><th>{{ t('Fin prévue déclarée') }}</th><td>{{ fr(tc.fin_prevue) or '—' }}</td></tr>
+  <tr><th>{{ t('Avancement déclaré') }}</th><td>{{ 100 if tc.etat.code in ('remis', 'remis_en_retard') else tc.avancement_pct }} %{% if tc.blocage %}<div class="danger-texte"><b>{{ t('Blocage') }}</b> : {{ tc.blocage }}</div>{% endif %}</td></tr>
+  {% if tc.etat.explication %}<tr><th>{{ t('En attente') }}</th><td>{{ t(tc.etat.explication) }}</td></tr>{% endif %}
+  {% if tc.etat.fait %}<tr><th>{{ t('Livrable remis') }}</th><td>{{ fr(tc.etat.fait) }}{% if tc.depose_par %} · {{ t('déposé par') }} {{ tc.depose_par }}{% endif %}{% if tc.piece_id %} · <a href="/pieces/{{ tc.piece_id }}">{{ t('ouvrir le document') }}</a>{% endif %}</td></tr>{% endif %}
+</table>
+</div>
+
+<div class="carte">
+{% if tc.etat.fait %}
+  <h2>{{ t('Livrable remis') }}</h2>
+  <p>{{ t("La date est reportée dans la fiche de la procédure ; les échéances suivantes sont calculées à partir d'elle.") }}</p>
+{% elif peut_agir %}
+  <h2>{{ t("Déclarer l'avancement") }}</h2>
+  <form method="post" action="/commissions/taches/{{ tc.id }}/avancement" class="champs">
+    <div><label>{{ t('État') }}</label><select name="statut">{% for k in ('a_faire', 'en_cours', 'bloque') %}<option value="{{ k }}"{{ ' selected' if tc.statut == k }}>{{ t(ETATS[k][0]) }}</option>{% endfor %}</select></div>
+    <div><label>{{ t('Avancement (%)') }}</label><input type="number" name="avancement_pct" min="0" max="100" value="{{ tc.avancement_pct }}"></div>
+    <div><label>{{ t('Fin prévue') }}</label><input type="date" name="fin_prevue" value="{{ tc.fin_prevue or '' }}"></div>
+    <div class="large"><label>{{ t('Blocage (obligatoire si bloquée)') }}</label><input type="text" name="blocage" value="{{ tc.blocage }}" dir="auto"></div>
+    <div class="large"><label>{{ t('Commentaire') }}</label><input type="text" name="commentaire" dir="auto"></div>
+    <div><button>{{ t('Enregistrer') }}</button></div>
+  </form>
+  <h2>{{ t('Remettre le livrable') }}</h2>
+  <form method="post" action="/commissions/taches/{{ tc.id }}/livrable" enctype="multipart/form-data" class="champs">
+    <div class="large"><label>{{ t('Document signé') }} ({{ t(tc.mission_info.livrable) }})</label><input type="file" name="fichier" required></div>
+    <div><label>{{ t('Date du document') }}</label><input type="date" name="date_livrable" required></div>
+    {% if tc.mission in AVIS %}<div><label>{{ t("Sens de l'avis ou de la décision") }}</label><select name="avis" required><option value=""></option>{% for a in AVIS[tc.mission][1] %}<option value="{{ a }}">{{ t(a) }}</option>{% endfor %}</select></div>{% endif %}
+    {% if tc.mission != 'evaluation' and peut('voir_confidentiel') %}<div><label><input type="checkbox" name="confidentiel" value="1"> {{ t('Confidentiel') }}</label></div>{% endif %}
+    {% if tc.mission == 'evaluation' %}<p class="doux large">{{ t("Le rapport d'évaluation est toujours déposé comme pièce confidentielle et chiffrée ; il n'est jamais transmis à l'assistant.") }}</p>{% endif %}
+    <div><button>{{ t('Remettre le livrable') }}</button></div>
+  </form>
+{% else %}
+  <p class="doux">{{ t("Seuls les membres de cette commission (compte lié) et le service des marchés peuvent déclarer l'avancement et remettre le livrable.") }}</p>
+{% endif %}
+</div>
+</div>
+
+<h2>{{ t("Historique de l'avancement") }}</h2>
+<div class="carte table-boite"><table><tr><th>{{ t('Date') }}</th><th>{{ t('Par') }}</th><th>{{ t('État') }}</th><th>{{ t('Avancement') }}</th><th>{{ t('Fin prévue') }}</th><th>{{ t('Blocage ou commentaire') }}</th></tr>
+{% for h in historique %}<tr><td class="nombre">{{ h.date|replace('T', ' ') }}</td><td>{{ h.utilisateur }}</td><td>{{ t(ETATS.get(h.statut, (h.statut,))[0]) if h.statut in ETATS else t(h.statut) }}</td><td>{{ h.avancement_pct }} %</td><td>{{ fr(h.fin_prevue) }}</td><td>{{ h.blocage }}{% if h.blocage and h.commentaire %} · {% endif %}{{ h.commentaire }}</td></tr>
+{% else %}<tr><td colspan="6" class="doux">{{ t('Aucune déclaration.') }}</td></tr>{% endfor %}</table></div>
+
+{% if autres %}<h2>{{ t('Autres missions sur cette procédure') }}</h2>
+<div class="carte table-boite"><table><tr><th>{{ t('Commission') }}</th><th>{{ t('Livrable') }}</th><th>{{ t('Échéance') }}</th><th>{{ t('État') }}</th></tr>
+{% for x in autres %}<tr><td>{{ x.commission.nom }}</td><td><a href="/commissions/taches/{{ x.id }}">{{ t(x.mission_info.livrable) }}</a></td><td class="nombre">{{ fr(x.etat.objectif) or '—' }}</td><td>{{ t(x.etat.libelle) }}</td></tr>{% endfor %}</table></div>{% endif %}
+{% endblock %}

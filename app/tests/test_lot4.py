@@ -281,7 +281,9 @@ def test_assistant_unique_et_confidentialite(client, monkeypatch):
     consigne = envois[-1]["systemInstruction"]["parts"][0]["text"]
     assert "UN SEUL ASSISTANT" in consigne and "Execution" in consigne and "Pilotage" in consigne
     assert "PROFIL DE LA PERSONNE QUI POSE LA QUESTION : Service des marches." in consigne
-    assert "masquée" in r.json()["html"]
+    # le masquage est trace dans le journal de l'assistant (audit) mais n'est plus affiche en encadre
+    assert "masquée" in db.valeur("SELECT reponse FROM assistant_journal ORDER BY id DESC LIMIT 1")
+    assert "masquée" not in r.json()["html"]
     html = client.get("/").text
     assert 'name="mode"' not in html and "intérêts moratoires" in html  # plus de selecteur ; suggestions des 3 domaines
     n = len(envois)

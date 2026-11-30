@@ -8,8 +8,12 @@
 <div class="entete-page">
   <div>
     <p class="surtitre">{{ fr(aujourdhui) }}</p>
-    <h1>{{ t('Bonjour') }}{% if u.nom %}, {{ u.nom.split(' ')[0] }}{% endif %}</h1>
-    <p class="doux">Vue d’ensemble des appels d’offres, des alertes et du plan annuel.</p>
+    <h1>{{ t('Tableau de bord') }}</h1>
+    <p class="doux">{{ t('Bonjour') }}{% if u.nom %} {{ u.nom.split(' ')[0] }}{% endif %} · <span>Situation des appels d’offres, des alertes et du plan annuel.</span></p>
+  </div>
+  <div class="ligne-actions">
+    <a class="bouton" href="/alertes">{{ t('Voir mes alertes') }}</a>
+    {% if peut('assistant') %}<a class="bouton second" href="/assistant">Interroger l’assistant</a>{% endif %}
   </div>
 </div>
 
@@ -23,25 +27,69 @@
   {% endfor %}
 </div>
 
-<section class="carte priorites" aria-labelledby="titre-priorites">
-  <div class="carte-tete">
-    <h2 id="titre-priorites">{{ t('A traiter en priorite') }}</h2>
-    <a class="lien-discret" href="/alertes">{{ t('Alertes') }} ({{ ind.alertes.valeur if ind.get('alertes') else '' }}) →</a>
-  </div>
-  {% for e in critiques.elements %}
-  <a class="priorite" href="{{ e.lien }}">
-    <span class="priorite-rang">{{ loop.index }}</span>
-    <span class="priorite-corps">
-      {% set sans_ref = not e.reference or e.reference.startswith('(') %}
-      <span class="priorite-titre">{% if not sans_ref %}<b>{{ e.reference }}</b> {% endif %}<span dir="auto">{{ ((e.titre or '').replace(e.reference or '', '') if not sans_ref else e.titre or '')[:110] }}</span></span>
-      <span class="priorite-motif">{% if e.premier %}{{ etat(e.premier.etat) }} {{ libelle(e.premier.libelle) }} · échéance {{ e.premier.echeance }}{% if e.premier.jours %} <b class="nombre">(+{{ e.premier.jours }} j)</b>{% endif %}{% endif %}{% if e.motifs|length > 1 %} <span class="doux">· {{ e.motifs|length - 1 }} autre(s) alerte(s)</span>{% endif %}</span>
-    </span>
-    <span class="priorite-score" title="Score de criticité (méthode affichée dans l'assistant, outil « marchés critiques »)">{{ e.score }}</span>
-  </a>
-  {% else %}<p class="doux">Rien d'urgent{{ ' pour votre service' if alertes_dediees }} : aucune échéance dépassée.</p>{% endfor %}
-</section>
+<div class="grille2 stats-ligne">
+  <section class="carte stat-carte">
+    <div class="carte-tete"><h2>{{ t('Procedures par etape') }}</h2><a class="lien-discret" href="/procedures">{{ t('Procedures') }} →</a></div>
+    {% set etapes = I.statuts|selectattr('nombre')|list %}
+    {% set total = (etapes|map(attribute='nombre')|sum) or 1 %}
+    {% set couleurs = ['#17598B', '#2F75AC', '#5B95C4', '#8DB5D8', '#B9D2E8', '#6B7885', '#9AA5B0', '#C5CDD5'] %}
+    <div class="donut-zone">
+      <div class="donut">
+        <svg viewBox="0 0 42 42" role="img" aria-label="{{ t('Procedures par etape') }}">
+          <circle class="donut-fond" cx="21" cy="21" r="15.915" fill="none" stroke-width="5.5"/>
+          {% set ns = namespace(cumul=0) %}
+          {% for s in etapes %}
+          {% set pct = s.nombre / total * 100 %}
+          <circle class="donut-part" cx="21" cy="21" r="15.915" fill="none" stroke="{{ couleurs[loop.index0 % 8] }}" stroke-width="5.5"
+            stroke-dasharray="{{ '%.2f'|format(pct - 0.6 if pct > 1 else pct) }} {{ '%.2f'|format(100 - pct + (0.6 if pct > 1 else 0)) }}" stroke-dashoffset="{{ '%.2f'|format(25 - ns.cumul) }}"
+            style="--i:{{ loop.index0 }}"><title>{{ libelle(s.libelle) }} : {{ s.nombre }}</title></circle>
+          {% set ns.cumul = ns.cumul + pct %}
+          {% endfor %}
+        </svg>
+        <div class="donut-centre"><b class="nombre">{{ total if etapes else 0 }}</b><span>{{ t('Procedures') }}</span></div>
+      </div>
+      <ul class="donut-legende">
+        {% for s in etapes %}
+        <li><a href="{{ s.lien }}"><i style="background:{{ couleurs[loop.index0 % 8] }}"></i><span>{{ libelle(s.libelle) }}</span><b class="nombre">{{ s.nombre }}</b></a></li>
+        {% endfor %}
+      </ul>
+    </div>
+  </section>
+  <section class="carte stat-carte">
+    <div class="carte-tete"><h2>Plan contre réel</h2><span class="doux">lancements par mois</span></div>
+    {% set maxi = (chrono|map(attribute='prevu')|list + chrono|map(attribute='reel')|list + [1])|max %}
+    <div class="barres" role="img" aria-label="Lancements prévus au plan et lancements réels sur TUNEPS, par mois">
+      {% for c in chrono %}
+      <div class="col" title="{{ c.mois }} : prévu {{ c.prevu }}, réel {{ c.reel }}">
+        <div class="pile">
+          <span class="b p" data-v="{{ c.prevu }}" style="height:{{ (c.prevu / maxi * 100)|round }}%;--i:{{ loop.index0 }}"></span>
+          <span class="b r" data-v="{{ c.reel }}" style="height:{{ (c.reel / maxi * 100)|round }}%;--i:{{ loop.index0 }}"></span>
+        </div>{{ c.mois[5:] }}
+      </div>
+      {% endfor %}
+    </div>
+    <div class="legende doux"><span class="p"></span>prévu au plan<span class="r"></span>réel sur TUNEPS</div>
+  </section>
+</div>
 
 <div class="grille2">
+  <section class="carte priorites" aria-labelledby="titre-priorites">
+    <div class="carte-tete">
+      <h2 id="titre-priorites">{{ t('A traiter en priorite') }}</h2>
+      <a class="lien-discret" href="/alertes">{{ t('Alertes') }} ({{ ind.alertes.valeur if ind.get('alertes') else '' }}) →</a>
+    </div>
+    {% for e in critiques.elements %}
+    <a class="priorite" href="{{ e.lien }}">
+      <span class="priorite-rang">{{ loop.index }}</span>
+      <span class="priorite-corps">
+        {% set sans_ref = not e.reference or e.reference.startswith('(') %}
+        <span class="priorite-titre">{% if not sans_ref %}<b>{{ e.reference }}</b> {% endif %}<span dir="auto">{{ ((e.titre or '').replace(e.reference or '', '') if not sans_ref else e.titre or '')[:110] }}</span></span>
+        <span class="priorite-motif">{% if e.premier %}{{ etat(e.premier.etat) }} {{ libelle(e.premier.libelle) }} · échéance {{ e.premier.echeance }}{% if e.premier.jours %} <b class="nombre">(+{{ e.premier.jours }} j)</b>{% endif %}{% endif %}{% if e.motifs|length > 1 %} <span class="doux">· {{ e.motifs|length - 1 }} autre(s) alerte(s)</span>{% endif %}</span>
+      </span>
+      <span class="priorite-score" title="Score de criticité (méthode affichée dans l'assistant, outil « marchés critiques »)">{{ e.score }}</span>
+    </a>
+    {% else %}<p class="doux">Rien d'urgent{{ ' pour votre service' if alertes_dediees }} : aucune échéance dépassée.</p>{% endfor %}
+  </section>
   <section class="carte">
     <div class="carte-tete"><h2>{{ t('Mes alertes') if alertes_dediees else t('Alertes') }}</h2><a class="lien-discret" href="/alertes">{{ t('Voir tout') }} →</a></div>
     <div class="table-boite"><table class="cliquable compact">
@@ -51,36 +99,9 @@
       {% else %}<tr><td class="doux">{{ 'Aucune échéance proche ou dépassée pour votre service.' if alertes_dediees else 'Aucune alerte.' }}</td></tr>{% endfor %}
     </table></div>
   </section>
-  <div>
-    <section class="carte">
-      <div class="carte-tete"><h2>{{ t('Procedures par etape') }}</h2><a class="lien-discret" href="/procedures">{{ t('Procedures') }} →</a></div>
-      {% set maxs = (I.statuts|map(attribute='nombre')|list + [1])|max %}
-      <div class="etapes-barres">
-        {% for s in I.statuts if s.nombre %}
-        <a class="etape-barre" href="{{ s.lien }}"><span class="etape-lib">{{ libelle(s.libelle) }}</span>
-          <span class="etape-piste"><span style="width:{{ (s.nombre / maxs * 100)|round }}%"></span></span><b class="nombre">{{ s.nombre }}</b></a>
-        {% endfor %}
-      </div>
-    </section>
-    <section class="carte">
-      <div class="carte-tete"><h2>Plan contre réel</h2><span class="doux">lancements par mois</span></div>
-      {% set maxi = (chrono|map(attribute='prevu')|list + chrono|map(attribute='reel')|list + [1])|max %}
-      <div class="barres" role="img" aria-label="Lancements prévus au plan et lancements réels sur TUNEPS, par mois">
-        {% for c in chrono %}
-        <div class="col" title="{{ c.mois }} : prévu {{ c.prevu }}, réel {{ c.reel }}">
-          <div class="pile">
-            <span class="b p" style="height:{{ (c.prevu / maxi * 100)|round }}%"></span>
-            <span class="b r" style="height:{{ (c.reel / maxi * 100)|round }}%"></span>
-          </div>{{ c.mois[5:] }}
-        </div>
-        {% endfor %}
-      </div>
-      <div class="legende doux"><span class="p"></span>annonce prévue au plan<span class="r"></span>insertion réelle sur TUNEPS</div>
-    </section>
-  </div>
 </div>
 
-<details class="section-repliable" open>
+<details class="section-repliable">
   <summary><h2>{{ t('Tous les indicateurs') }}</h2></summary>
   <div class="grille">
   {% for i in I.indicateurs %}

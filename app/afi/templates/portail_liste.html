@@ -1,0 +1,68 @@
+{% extends "portail_base.html" %}
+{% block ariane %}{% if accueil %}{{ t('Annonces') }}{% elif mode in MODES %}{{ t(MODES[mode][0]) }}{% elif etat in ETATS %}{{ t(ETATS[etat][0]) }}{% else %}{{ t('Liste avis A.O') }}{% endif %}{% endblock %}
+
+{% macro ligne(a, complet=true) %}
+<tr>
+  <td class="p-ref"><a href="/portail/avis/{{ a.id }}">{{ a.reference }}</a>{% if a.source == 'simulation' %}<span class="p-marqueur">{{ t('simulation') }}</span>{% endif %}</td>
+  {% if complet %}<td class="p-petit"><abbr title="{{ ACHETEUR }}">AFI</abbr></td>{% endif %}
+  <td class="p-col-objet"><a class="p-objet" href="/portail/avis/{{ a.id }}" dir="auto">{{ a.objet }}</a>
+    <div class="p-doux p-petit">{{ libelle(a.nature_lib) }}</div>
+    {% if complet %}<div class="p-petit p-cas-l"><b>{{ t('Cas') }} :</b> {{ t(a.cas[0]) }}</div>{% endif %}</td>
+  {% if complet %}<td>{{ t(a.type_lib) }}{% if a.urgence %}<div class="p-petit p-alerte">{{ t('Urgence') }}</div>{% endif %}</td>
+  <td class="p-num">{{ fr(a.publication) }}</td>{% endif %}
+  <td class="p-num"><b>{{ fr(a.limite) }}</b><div class="p-doux p-petit">{{ HEURE }}</div></td>
+  <td><span class="p-etat {{ a.ton }}">{{ t(a.etat_lib) }}</span></td>
+  <td><a class="p-consulter" href="/portail/avis/{{ a.id }}">{{ t('Consulter') }}</a></td>
+</tr>
+{% endmacro %}
+
+{% block contenu %}
+{% if accueil %}
+<div class="p-chiffres">
+  <a href="/portail?mode=ao"><b>{{ stats.ao }}</b><span>{{ t("Nombre appels d'offres") }}</span></a>
+  <a href="/portail?mode=consultation"><b>{{ stats.consultation }}</b><span>{{ t('Nombre consultations') }}</span></a>
+  <a href="/portail?etat=en_cours"><b>{{ stats.ouverts }}</b><span>{{ t('Publicité en cours') }}</span></a>
+  <a href="/portail?etat=attribue"><b>{{ stats.attribues }}</b><span>{{ t('Marchés attribués') }}</span></a>
+</div>
+{% for m, titre, lien in [('ao', "Appels d’offres récents", "Afficher tous les appels d'offres"), ('consultation', 'Consultations récentes', 'Afficher toutes les consultations')] %}
+<section class="p-panneau">
+  <h2 class="p-panneau-t">{{ t(titre) }} <a href="/portail?mode={{ m }}">{{ t(lien) }} ›</a></h2>
+  <div class="p-table"><table class="p-liste">
+    <thead><tr><th>{{ t('N° avis A.O') }}</th><th>{{ t('Objet A.O') if m == 'ao' else t('Objet consultation') }}</th><th>{{ t('Date et heure limite de dépôt des offres') }}</th><th>{{ t('Statut') }}</th><th></th></tr></thead>
+    <tbody>{% for a in recents[m] %}{{ ligne(a, false) }}{% else %}<tr><td colspan="5" class="p-doux p-vide">{{ t('Aucun avis.') }}</td></tr>{% endfor %}</tbody>
+  </table></div>
+</section>
+{% endfor %}
+<p class="p-doux p-petit">{{ t("Chaque avis de démonstration illustre un cas différent ; les simulations créées dans l'application apparaissent aussi.") }} <a href="/portail?tout=1">{{ t('Voir toutes les annonces') }} ›</a></p>
+{% else %}
+<section class="p-panneau">
+  <h1 class="p-panneau-t">{{ t(MODES[mode][0]) if mode in MODES else t('Liste avis A.O') }} <span>{{ liste|length }} / {{ total_mode }}</span></h1>
+  <div class="p-panneau-c">
+    <form class="p-filtres" method="get" action="/portail">
+      <p class="p-filtres-t">{{ t('Filtre de recherche') }}</p>
+      <div><label for="q">{{ t('Objet') }} / {{ t('N° avis A.O') }}</label><input id="q" type="search" name="q" value="{{ q }}" placeholder="{{ t('objet ou référence') }}" dir="auto"></div>
+      <div><label for="mode">{{ t('Mode passation') }}</label><select id="mode" name="mode"><option value="">{{ t('Tous') }}</option>
+        {% for k, v in MODES.items() %}<option value="{{ k }}"{{ ' selected' if mode == k }}>{{ t(v[0]) }}</option>{% endfor %}</select></div>
+      <div><label for="etat">{{ t('Statut') }}</label><select id="etat" name="etat"><option value="">{{ t('Tous') }}</option>
+        {% for k, v in ETATS.items() if k != 'attribue_partiel' %}<option value="{{ k }}"{{ ' selected' if etat == k }}>{{ t(v[0]) }}</option>{% endfor %}</select></div>
+      <div><label for="nature">{{ t('Nature') }}</label><select id="nature" name="nature"><option value="">{{ t('Toutes') }}</option>
+        {% for k, v in [('travaux', 'Travaux'), ('fournitures_services', 'Fournitures et services'), ('informatique', 'Informatique'), ('etudes', 'Études')] %}<option value="{{ k }}"{{ ' selected' if nature == k }}>{{ t(v) }}</option>{% endfor %}</select></div>
+      <div><input type="hidden" name="tout" value="1"><button class="p-bouton">{{ t('Rechercher') }}</button></div>
+    </form>
+  </div>
+  <div class="p-onglets" role="tablist">
+    <a href="/portail?tout=1{{ '&mode=' ~ mode if mode }}"{{ ' class=actif' if not etat }}>{{ t('Tous') }} <b>{{ total_mode }}</b></a>
+    {% for k, v in ETATS.items() if k != 'attribue_partiel' %}<a href="/portail?etat={{ k }}{{ '&mode=' ~ mode if mode }}"{{ ' class=actif' if etat == k }}>{{ t(v[0]) }} <b>{{ onglets[k] }}</b></a>{% endfor %}
+  </div>
+  <div class="p-table">
+  <table class="p-liste">
+    <thead><tr><th>{{ t('N° avis A.O') }}</th><th>{{ t('Acheteur public') }}</th><th>{{ t('Objet') }}</th><th>{{ t('Mode passation') }}</th><th>{{ t('Date et heure publication') }}</th><th>{{ t('Date et heure limite de dépôt des offres') }}</th><th>{{ t('Statut') }}</th><th></th></tr></thead>
+    <tbody>
+    {% for a in liste %}{{ ligne(a) }}
+    {% else %}<tr><td colspan="8" class="p-doux p-vide">{{ t('Aucun avis ne correspond à la recherche.') }}</td></tr>{% endfor %}
+    </tbody>
+  </table>
+  </div>
+</section>
+{% endif %}
+{% endblock %}

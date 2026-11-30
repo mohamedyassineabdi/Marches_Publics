@@ -41,6 +41,18 @@
     });
   }
 
+  /* Raccourci clavier : « / » place le curseur dans la recherche */
+  var rech = document.querySelector(".recherche-globale input");
+  if (rech) {
+    document.addEventListener("keydown", function (e) {
+      if (e.key !== "/" || e.ctrlKey || e.metaKey || e.altKey) return;
+      var t = e.target;
+      if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))) return;
+      e.preventDefault();
+      rech.focus();
+    });
+  }
+
   /* La page active reste visible dans la barre latérale */
   if (lateral) {
     var actif = lateral.querySelector("a.actif");
@@ -107,7 +119,7 @@
   });
 
   /* Onglets d'une fiche : section visible mise en évidence */
-  var onglets = document.querySelector(".onglets");
+  var onglets = document.querySelector(".onglets:not(.onglets-statiques)");
   if (onglets) {
     var liens = Array.prototype.slice.call(onglets.querySelectorAll("a"));
     var suivre = function () {

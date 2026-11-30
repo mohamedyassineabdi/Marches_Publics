@@ -12,13 +12,14 @@ import time
 
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse, Response
+from fastapi.responses import StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from starlette.concurrency import run_in_threadpool
 from fastapi.templating import Jinja2Templates
 from starlette.middleware.sessions import SessionMiddleware
 
 from . import acces, assistant, auth, traduction, calendrier as cal, config, db, documents, i18n, import_excel, installation
-from . import coherence, controles, execution, extensions, extensions2, moteur, notifications, pilotage, referentiel, regles, veille
+from . import coherence, controles, execution, extensions, extensions2, extensions3, extensions4, moteur, notifications, pilotage, referentiel, regles, veille
 
 TPL = Jinja2Templates(directory=str(config.PAQUET / "templates"))
 
@@ -283,6 +284,8 @@ def creer_app():
     app.add_middleware(SessionMiddleware, secret_key=db.parametre("secret_session"), max_age=12 * 3600,
                        same_site="strict")
     extensions.securiser(app)
+    import mimetypes
+    mimetypes.add_type("font/woff2", ".woff2")  # police Figtree du theme Astryx
     app.mount("/static", StaticFiles(directory=str(config.PAQUET / "static")), name="static")
 
     def utilisateur(request):
@@ -336,6 +339,8 @@ def creer_app():
     # Routes des modules ajoutes : enregistrees avant les routes generiques (/procedures/{pid}/{sous}...).
     extensions.installer(app, page, exiger, retour, utilisateur, valeurs_formulaire, TPL)
     extensions2.installer(app, page, exiger, retour, TPL)
+    extensions3.installer(app, page, exiger, retour)
+    extensions4.installer(app, page, exiger, retour)
 
     # ---------------- connexion
     @app.get("/login", response_class=HTMLResponse)
@@ -443,7 +448,7 @@ def creer_app():
 
     @app.get("/procedures/nouvelle", response_class=HTMLResponse)
     def procedure_nouvelle(request: Request, plan: int = 0):
-        u = exiger(request, "saisir_passation")
+        u = exiger(request, "lancer_procedure")
         v = {"validite_offres_jours": 120, "annee": cal.aujourdhui().year}
         if plan:
             l = db.ligne("SELECT * FROM plan_lignes WHERE id=?", plan)
@@ -456,7 +461,7 @@ def creer_app():
 
     @app.post("/procedures/nouvelle")
     async def procedure_creer(request: Request, plan: int = 0):
-        u = exiger(request, "saisir_passation")
+        u = exiger(request, "lancer_procedure")
         d = valeurs_formulaire(await request.form(), F_PROCEDURE)
         if not d["objet"]:
             return retour(request, "/procedures/nouvelle", "L'objet est obligatoire.")
@@ -666,6 +671,7 @@ def creer_app():
 
     def notification_de(u, c):
         return next((a for a in notifications.mes_alertes(u) if notifications.cle(a) == c), None) or \
+            next((a for a in notifications.alertes_commissions(u) if a["cle"] == c), None) or \
             next((h for h in notifications.historique(u) if h["cle"] == c), None)
 
     @app.get("/alertes/historique", response_class=HTMLResponse)
@@ -688,7 +694,8 @@ def creer_app():
     async def notifications_tout_lu(request: Request):
         u = exiger(request)
         f = await request.form()
-        notifications.marquer_lues(u, [notifications.cle(a) for a in notifications.mes_alertes(u)])
+        notifications.marquer_lues(u, [notifications.cle(a) for a in notifications.mes_alertes(u)] +
+                                   [a["cle"] for a in notifications.alertes_commissions(u)])
         retour_ = str(f.get("retour") or "/")
         if not retour_.startswith("/") or retour_.startswith("//") or "\\" in retour_:
             retour_ = "/"
@@ -804,15 +811,19 @@ def creer_app():
                          fil, u["login"])[::-1]
 
     def conversation(request, u):
-        return [dict(x, sources=json.loads(x["sources"] or "[]"), outils=json.loads(x["outils"] or "[]"))
-                for x in conversation_de(request.session.get("fil"), u)]
+        res = []
+        for x in conversation_de(request.session.get("fil"), u):
+            sources = json.loads(x["sources"] or "[]")
+            res.append(dict(x, sources=sources, outils=json.loads(x["outils"] or "[]"),
+                            reponse=assistant.epurer_reponse(x["reponse"], sources)))
+        return res
 
     @app.get("/assistant", response_class=HTMLResponse)
     def assistant_page(request: Request):
         u = exiger(request, "assistant")
         return page(request, "assistant.html", _u=u, conversation=conversation(request, u))
 
-    def traiter_question(u, fil, q, fichier, contexte, confidentiel=False):
+    def traiter_question(u, fil, q, fichier, contexte, confidentiel=False, progres=None):
         """Execute hors de la boucle du serveur (appel au modele, OCR) : renvoie un message d'erreur ou None.
         L'echange est rattache au fil ici, pour qu'il reste visible meme si la page a ete quittee entre-temps."""
         document = None
@@ -833,14 +844,15 @@ def creer_app():
                 db.executer("UPDATE assistant_journal SET fil=? WHERE id=?", fil, r["id"])
                 return None
         hist = [(x["question"], x["reponse"], json.loads(x["outils"] or "[]")) for x in conversation_de(fil, u)]
-        r = assistant.repondre(q, u["login"], hist, document=document, contexte=contexte)
+        r = assistant.repondre(q, u["login"], hist, document=document, contexte=contexte, progres=progres)
         if r.get("erreur"):
             return "Assistant indisponible : %s" % r["erreur"]
         ajout = "\n\n> " + "\n> ".join(r["avertissements"]) if r.get("avertissements") else ""
         db.executer("UPDATE assistant_journal SET fil=?, reponse=reponse || ? WHERE id=?", fil, ajout, r["id"])
         return None
 
-    async def recevoir_question(request, u):
+    async def lire_question(request):
+        """Champs du formulaire de l'assistant : (fil, question, fichier, consigne de la page, confidentiel) ou None."""
         f = await request.form()
         if f.get("effacer"):
             request.session["fil"] = secrets.token_hex(8)
@@ -856,8 +868,14 @@ def creer_app():
             return None
         ctx = contexte_page(f.get("page") or "")
         fil = request.session.setdefault("fil", secrets.token_hex(8))
-        return await run_in_threadpool(traiter_question, u, fil, q, fichier, ctx["consigne"] if ctx else None,
-                                       bool(f.get("confidentiel")))
+        return fil, q, fichier, ctx["consigne"] if ctx else None, bool(f.get("confidentiel"))
+
+    async def recevoir_question(request, u):
+        lue = await lire_question(request)
+        if lue is None:
+            return None
+        fil, q, fichier, consigne, confidentiel = lue
+        return await run_in_threadpool(traiter_question, u, fil, q, fichier, consigne, confidentiel)
 
     @app.post("/assistant")
     async def assistant_post(request: Request):
@@ -874,8 +892,45 @@ def creer_app():
         langue = request.session.get("langue") or u.get("langue") or "fr"
         traduction.LANGUE.set(langue)
         html = gabarits(langue).env.get_template("_echanges.html").render(
-            conversation=conversation(request, u), t=traducteur(request, u))
+            conversation=conversation(request, u), t=traducteur(request, u), peut=lambda a: auth.peut(u, a))
         return JSONResponse({"ok": True, "html": html})
+
+    @app.post("/assistant/flux")
+    async def assistant_flux(request: Request):
+        """Meme traitement que /assistant/envoyer, avec suivi en direct (une ligne JSON par evenement) : etapes
+        ("outil"), texte au fil de la redaction ("texte"), puis l'echange final mis en forme ("fin") ou "erreur".
+        Si la page est quittee, le traitement continue et l'echange reste enregistre dans le fil."""
+        import asyncio
+        import queue
+        u = exiger(request, "assistant")
+        lue = await lire_question(request)
+        langue = request.session.get("langue") or u.get("langue") or "fr"
+        file = queue.Queue()
+
+        def travail():
+            try:
+                erreur = traiter_question(u, *lue, progres=lambda t, v: file.put({"type": t, "valeur": v})) if lue else None
+            except Exception as e:  # erreur inattendue : signalee a l'ecran plutot qu'un flux coupe
+                erreur = "Erreur interne : %s" % e.__class__.__name__
+            file.put({"type": "_termine", "valeur": erreur})
+
+        threading.Thread(target=travail, daemon=True).start()
+
+        async def lignes():
+            while True:
+                ev = await asyncio.to_thread(file.get)
+                if ev["type"] == "_termine":
+                    if ev["valeur"]:
+                        yield json.dumps({"type": "erreur", "valeur": ev["valeur"]}, ensure_ascii=False) + "\n"
+                    else:
+                        traduction.LANGUE.set(langue)
+                        html = gabarits(langue).env.get_template("_echanges.html").render(
+                            conversation=conversation(request, u), t=traducteur(request, u), peut=lambda a: auth.peut(u, a))
+                        yield json.dumps({"type": "fin", "html": html}, ensure_ascii=False) + "\n"
+                    return
+                yield json.dumps(ev, ensure_ascii=False) + "\n"
+
+        return StreamingResponse(lignes(), media_type="application/x-ndjson", headers={"Cache-Control": "no-store"})
 
     @app.post("/assistant/vocal")
     async def assistant_vocal(request: Request):

@@ -72,7 +72,7 @@ def test_evaluation_reservee(client, proc):
 def test_aucune_fuite_vers_le_modele(client, proc, monkeypatch):
     envoyes = []
 
-    def faux_appel(cle, modele, corps):
+    def faux_appel(cle, modele, corps, delai=120):
         envoyes.append(json.dumps(corps, ensure_ascii=False))
         return {"candidates": [{"content": {"role": "model", "parts": [{"text": "Reponse de test sans source."}]}}]}
 
@@ -165,7 +165,7 @@ def test_toutes_les_routes_exigent_une_connexion(client):
         if "GET" not in getattr(r, "methods", set()) or r.path in libres or r.path.startswith(("/static", "/api/")):
             continue
         url = r.path
-        for nom in ("pid", "mid", "cid", "sid", "doc", "type_", "l"):
+        for nom in ("pid", "mid", "cid", "sid", "tid", "doc", "type_", "l"):
             url = url.replace("{%s}" % nom, "1")
         rep = client.get(url, follow_redirects=False)
         assert rep.status_code in (303, 401, 404), (url, rep.status_code)

@@ -1,7 +1,20 @@
 {% extends "base.html" %}
 {% block contenu %}
-<h1>{{ t('Assistant') }}</h1>
-<p class="doux">Comprend le français, l'arabe, l'anglais, le dialecte tunisien et l'arabizi, analyse les documents joints et cite les textes du référentiel [S1], [S2]… Les calculs sont faits par le moteur de règles. L'assistant ne décide rien et ne modifie aucune donnée ; les offres confidentielles ne lui sont jamais transmises. Il est aussi disponible sur toutes les pages, dans la bulle en bas à droite.</p>
-{% set mode_chat = 'page' %}
-{% include "_chat.html" %}
+<h1>{{ t('Assistant') }} · {{ 'زيد' if langue == 'ar' else 'Zayd' }}</h1>
+<div class="assistant-page">
+  <div class="assistant-chat">
+  {% set mode_chat = 'page' %}
+  {% include "_chat.html" %}
+  </div>
+  <aside class="assistant-aside">
+    <h2>Domaines couverts</h2>
+    <ul class="assistant-atouts">
+      <li><b>Délais</b><span>J60, J90, J120, avis, paiements</span></li>
+      <li><b>Seuils</b><span>procédure et commission compétente</span></li>
+      <li><b>Pénalités</b><span>calcul et plafond, à valider</span></li>
+      <li><b>Documents</b><span>analyse d'un fichier joint</span></li>
+    </ul>
+    <p class="doux petit-texte">Comprend le français, l'arabe, le tunisien et l'arabizi. Cite ses sources, ne décide rien, ne modifie aucune donnée ; les offres confidentielles ne lui sont jamais transmises.</p>
+  </aside>
+</div>
 {% endblock %}

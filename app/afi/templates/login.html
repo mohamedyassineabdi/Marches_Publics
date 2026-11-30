@@ -1,16 +1,19 @@
 {% extends "base.html" %}
 {% block contenu %}
-<div class="carte connexion">
-  <div class="filet-afi" aria-hidden="true"></div>
-  <div class="logo-afi"><img src="/static/logo-afi.png" width="150" alt="AFI · Agence Foncière Industrielle · الوكالة العقارية الصناعية"></div>
-  <h1>{{ t('Connexion') }}</h1>
-  <p class="doux sous-titre">{{ t('Agent marches publics AFI') }}</p>
-  {% if erreur %}<div class="danger" role="alert">{{ erreur }}</div>{% endif %}
-  <form method="post" action="/login">
-    <label for="c_login">{{ t('Identifiant') }}</label><input id="c_login" type="text" name="login" autofocus autocomplete="username">
-    <label for="c_mdp">{{ t('Mot de passe') }}</label><input id="c_mdp" type="password" name="mot_de_passe" autocomplete="current-password">
-    <button>{{ t('Se connecter') }}</button>
-  </form>
-  <p class="doux langue"><a href="/langue/{{ 'fr' if langue == 'ar' else 'ar' }}">{{ 'Français' if langue == 'ar' else 'العربية' }}</a></p>
+<div class="connexion-ecran">
+  <div class="carte connexion">
+    <div class="filet-afi" aria-hidden="true"></div>
+    <div class="logo-afi"><img class="logo-clair" src="/static/logo-afi.png" width="150" alt="AFI · Agence Foncière Industrielle · الوكالة العقارية الصناعية"><img class="logo-sombre" src="/static/logo-afi-sombre.png" width="150" alt="" aria-hidden="true"></div>
+    <h1>{{ t('Connexion') }}</h1>
+    <p class="doux sous-titre">{{ t('Agent marches publics AFI') }}</p>
+    {% if erreur %}<div class="danger" role="alert">{{ erreur }}</div>{% endif %}
+    <form method="post" action="/login">
+      <label for="c_login">{{ t('Identifiant') }}</label><input id="c_login" type="text" name="login" autofocus autocomplete="username">
+      <label for="c_mdp">{{ t('Mot de passe') }}</label><input id="c_mdp" type="password" name="mot_de_passe" autocomplete="current-password">
+      <button>{{ t('Se connecter') }}</button>
+    </form>
+    <p class="doux langue"><a href="/langue/{{ 'fr' if langue == 'ar' else 'ar' }}">{{ 'Français' if langue == 'ar' else 'العربية' }}</a></p>
+  </div>
+  <p class="connexion-pied doux">Outil interne de l’Agence Foncière Industrielle · accès réservé aux agents habilités.</p>
 </div>
 {% endblock %}

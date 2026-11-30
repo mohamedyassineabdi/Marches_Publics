@@ -26,6 +26,8 @@ Durée conseillée : une demi-journée par profil, sur l'**environnement de form
 | Saisir une offre confidentielle | Fiche → Offres | Visible par les seuls rôles habilités |
 | Suivre les étapes de la procédure simplifiée | Contrôle du dossier → Parcours | Étapes de l'art. 51, écarts signalés |
 | Importer un export TUNEPS et traiter les propositions | Connecteurs | Rien n'est modifié avant acceptation |
+| Rattacher une procédure à ses commissions, lier un membre à son compte, déclarer un blocage puis remettre le rapport signé | Fiche procédure → Commissions chargées ; Commissions ; Espace des commissions | Mission « bloquée » puis « livrable remis » ; date reportée dans la fiche, échéance de l'avis (20 jours, art. 72) calculée |
+| Demander à l'assistant « j'ai besoin d'acheter 40 ordinateurs », donner le prix unitaire, puis cliquer « Simuler la publication sur TUNEPS » | Assistant → Simulation TUNEPS | Procédure simplifiée, date limite, cautionnement ; repérer les 6 offres fictives anormales et conduire la passation jusqu'à la notification |
 
 ## Administrateur juridique
 

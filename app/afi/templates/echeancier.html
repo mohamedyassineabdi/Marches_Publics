@@ -2,5 +2,11 @@
 {% from "macros.html" import table_echeances %}
 {% block contenu %}
 <h1>Échéancier à venir <span class="doux">({{ echeances|length }})</span></h1>
+<section class="carte calendrier" data-calendrier aria-label="Calendrier des échéances">
+  <ol class="cal-donnees" hidden>
+    {% for e in echeances if e.actif and e.echeance %}<li data-date="{{ e.echeance }}" data-type="echeance" data-etat="{{ e.etat }}" data-lien="{{ e.lien }}">{{ libelle(e.libelle) }} · {{ (e.titre or '')[:70] }}</li>{% endfor %}
+  </ol>
+</section>
 {{ table_echeances(echeances, fr, CATEGORIES, True) }}
+<script src="/static/calendrier.js" defer></script>
 {% endblock %}

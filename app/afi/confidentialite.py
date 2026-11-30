@@ -56,12 +56,14 @@ CONTEXTE_OFFRE = re.compile(r"\b(offres?|soumission\w*|soumissionnaires?|candida
 MONTANT = re.compile(r"(?<![\d/.,])(?:\d{1,3}(?:[ \u00a0.]\d{3})+|\d{4,})(?:[.,]\d{1,3})?(?:\s*(?:DT|TND|dinars?|"
                      r"د\.?ت|دينار\w*|TTC|HT|millimes?))?(?![\d/])", re.I)
 ANNEE = re.compile(r"^(?:19|20)\d\d$")
+APPEL_OFFRES = re.compile(r"\bappels?\s+d['’]\s*offres?\b|\bAO\b|طلبات?\s+(?:ال)?عروض", re.I)
 
 
 def masquer_montants_offre(texte):
     """(texte, nombre de montants masques) : seulement si la question parle d'une offre ; annees et references
     (ex. 12/2026) conservees."""
-    if not texte or not CONTEXTE_OFFRE.search(texte):
+    # « appel d'offres » / « طلب عروض » designe la procedure, pas l'offre d'un soumissionnaire : l'estimation reste lisible.
+    if not texte or not CONTEXTE_OFFRE.search(APPEL_OFFRES.sub(" ", texte)):
         return texte, 0
     n = 0
 

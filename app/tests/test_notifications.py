@@ -47,7 +47,8 @@ def test_cloche_lecture_et_ouverture(client):
     connecter(client, "marches2")
     u = db.ligne("SELECT * FROM utilisateurs WHERE login='marches2'")
     c = notifications.cloche(u)
-    assert c["total"] == len(moteur.alertes()) > 0 and c["non_lues"] == c["total"]
+    # echeances des procedures et des marches, plus les alertes de l'espace des commissions (retards, blocages)
+    assert c["total"] == len(moteur.alertes()) + len(notifications.alertes_commissions(u)) > 0 and c["non_lues"] == c["total"]
     html = client.get("/").text
     assert "data-cloche" in html and "cloche-compte" in html and "Tout marquer comme lu" in html
     premier = c["elements"][0]

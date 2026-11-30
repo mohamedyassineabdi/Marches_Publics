@@ -48,12 +48,76 @@
     m.dir = "auto";
     var r = element("div", "r frappe");
     r.setAttribute("role", "status");
-    r.setAttribute("aria-label", "Réponse en cours");
-    r.append(element("i"), element("i"), element("i"));
+    r.setAttribute("aria-label", "Zayd prépare la réponse");
+    r.append(element("i"), element("i"), element("i"), element("span", "frappe-lib", document.documentElement.dir === "rtl" ? "زيد يفكّر…" : "Zayd réfléchit…"));
     a.append(m, r);
     attente.append(a);
     preparer();
     enBas();
+  }
+  var AR = document.documentElement.dir === "rtl";
+  var ETAPES = {
+    rechercher_textes: ["Recherche dans les textes", "البحث في النصوص"],
+    lire_article: ["Lecture de l'article", "قراءة الفصل"],
+    verifier_seuil: ["Vérification des seuils", "التثبت من العتبات"],
+    organes_competents: ["Organes compétents", "الهياكل المختصة"],
+    calculer_penalite: ["Calcul des pénalités", "احتساب غرامات التأخير"],
+    calculer_delai: ["Calcul des délais", "احتساب الآجال"],
+    regles_de_delai: ["Règles de délai", "قواعد الآجال"],
+    chercher_procedures: ["Recherche des procédures", "البحث في الإجراءات"],
+    details_procedure: ["Lecture de la procédure", "الاطلاع على الإجراء"],
+    details_marche: ["Lecture du marché", "الاطلاع على الصفقة"],
+    analyser_avancement: ["Analyse de l'avancement", "تحليل التقدم"],
+    preparer_marche: ["Préparation du marché", "إعداد الصفقة"],
+    indicateurs: ["Lecture des indicateurs", "قراءة المؤشرات"],
+    marches_critiques: ["Marchés critiques", "الصفقات الحرجة"],
+    alertes_en_cours: ["Alertes en cours", "التنبيهات الجارية"],
+    lire_simulation: ["Lecture de la simulation TUNEPS", "قراءة محاكاة TUNEPS"],
+    suivi_commissions: ["Suivi des commissions", "متابعة اللجان"]
+  };
+  function etape(nom) {
+    var lib = attente.querySelector(".frappe-lib"), r = attente.querySelector(".r.frappe");
+    var t = ETAPES[nom] ? ETAPES[nom][AR ? 1 : 0] : (AR ? "التثبت من المعطيات" : "Consultation des données");
+    if (lib) lib.textContent = t + "…";
+    var flux = attente.querySelector(".r.flux");
+    if (flux) { flux.remove(); if (r) r.hidden = false; }
+  }
+  function texteEnDirect(morceau, efface) {
+    var r = attente.querySelector(".r.frappe"), flux = attente.querySelector(".r.flux");
+    if (efface) { if (flux) flux.remove(); if (r) r.hidden = false; return; }
+    if (!flux) {
+      flux = element("div", "r flux");
+      flux.dir = "auto";
+      flux.setAttribute("aria-live", "off");
+      if (r) { r.hidden = true; r.after(flux); } else attente.append(flux);
+    }
+    var bas = fil.scrollHeight - fil.scrollTop - fil.clientHeight < 40;
+    flux.textContent += morceau;
+    if (bas) enBas();
+  }
+  /* Lit le flux du serveur ligne par ligne ; renvoie l'evenement final ({type: "fin"} ou {type: "erreur"}). */
+  function lireFlux(reponse) {
+    var lecteur = reponse.body.getReader(), dec = new TextDecoder(), reste = "", final = null;
+    function traiter(ligne) {
+      if (!ligne.trim()) return;
+      var ev = JSON.parse(ligne);
+      if (ev.type === "outil") etape(ev.valeur);
+      else if (ev.type === "texte") texteEnDirect(ev.valeur);
+      else if (ev.type === "efface") texteEnDirect("", true);
+      else if (ev.type === "fin") final = { ok: true, html: ev.html };
+      else if (ev.type === "erreur") final = { ok: false, erreur: ev.valeur };
+    }
+    function pas() {
+      return lecteur.read().then(function (x) {
+        if (x.done) { if (reste) traiter(reste); if (!final) throw new Error("coupure"); return final; }
+        reste += dec.decode(x.value, { stream: true });
+        var lignes = reste.split("\n");
+        reste = lignes.pop();
+        lignes.forEach(traiter);
+        return pas();
+      });
+    }
+    return pas();
   }
   function erreur(texte) {
     attente.textContent = "";
@@ -122,10 +186,11 @@
       afficherAttente(affiche);
       zone.value = "";
       ajuster();
-      return fetch("/assistant/envoyer", { method: "POST", body: donnees });
+      return fetch("/assistant/flux", { method: "POST", body: donnees });
     }).then(function (r) {
-      if (r.redirected || (r.headers.get("content-type") || "").indexOf("json") < 0) throw new Error("session");
-      return r.json();
+      var type = r.headers.get("content-type") || "";
+      if (r.redirected || type.indexOf("json") < 0) throw new Error("session");
+      return type.indexOf("ndjson") >= 0 && r.body ? lireFlux(r) : r.json();
     }).then(function (j) {
       memo("chat-attente", null);
       occuper(false);
@@ -142,6 +207,7 @@
       occuper(false);
       zone.value = texte;
       ajuster();
+      if (e.message === "coupure") { attente.textContent = ""; charger().then(function () { preparer(); montrerDerniere(); }); return; }
       erreur(e.message === "session" ? "Session expirée : reconnectez-vous." : "Envoi impossible. Vérifiez que l'application est lancée.");
     });
   }
@@ -292,6 +358,15 @@
     });
   }
   function arreterDictee() { if (enreg) { annule = true; enreg.stop(); } }
+
+  /* ---------- avatar de Zayd : utilisé dès que /static/zayd.png existe, sinon l'icône AFI reste ---------- */
+  (function () {
+    var test = new Image();
+    test.onload = function () {
+      chat.querySelectorAll("[data-avatar-zayd]").forEach(function (img) { img.src = test.src; img.classList.add("zayd"); });
+    };
+    test.src = "/static/zayd.png";
+  })();
 
   /* ---------- état initial et reprise après un changement de page ---------- */
   var enAttente = null;

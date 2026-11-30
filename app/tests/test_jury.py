@@ -88,6 +88,14 @@ def test_references_groupees_eclatees_et_verifiees():
     assert texte == "Voir [S2]." and avert
     texte, avert = assistant.verifier_citations("Il y a 24 alertes en cours [S1].", [])
     assert texte == "Il y a 24 alertes en cours." and not avert
+    # sources consultees mais non citees dans le texte : pas d'avertissement « sans source »
+    assert not assistant.verifier_citations("Le délai est fixé par l'art. 53.", [{}, {}])[1]
+    assert assistant.verifier_citations("Le délai est fixé par l'art. 53.", [])[1] == [assistant.SANS_SOURCE]
+    # avertissements automatiques : conserves dans le journal, retires de l'affichage
+    ancienne = ("Réponse.\n\n> " + assistant.SANS_SOURCE + "\n> 2 donnée(s) confidentielle(s) (soumissionnaire ou montant "
+                "d'offre) masquée(s) avant l'envoi au modèle externe.")
+    assert assistant.epurer_reponse(ancienne, [{}]) == "Réponse." and assistant.epurer_reponse(ancienne, []) == "Réponse."
+    assert assistant.epurer_reponse("Texte\n> citation du modèle", []) == "Texte\n> citation du modèle"
 
 
 def test_preparer_sans_montant_ne_suppose_rien(client):

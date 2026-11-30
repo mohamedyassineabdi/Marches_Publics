@@ -17,7 +17,7 @@
 <td>{{ l.d_cahier or '' }}</td><td><b>{{ l.d_annonce or '' }}</b></td><td>{{ l.d_ouverture or '' }}</td><td>{{ l.d_notification or '' }}</td><td>{{ l.d_demarrage or '' }}</td>
 <td class="doux">{{ {'simplifiee': 'simplifiée possible', 'appel_offres': 'AO', 'consultation': 'consultation'}.get(l.seuil.procedure) if l.seuil and l.seuil.ok else '' }}</td>
 <td>{% for p in l.procedures %}<a href="/procedures/{{ p.id }}">{{ p.reference or 'fiche' }}</a> {% if not p.date_insertion_tuneps %}<span class="badge b-attention">non lancée</span>{% endif %}<br>{% else %}
-  {% if peut('saisir_passation') %}<a class="doux" href="/procedures/nouvelle?plan={{ l.id }}">créer</a>{% endif %}{% endfor %}</td></tr>
+  {% if peut('lancer_procedure') %}<a class="doux" href="/procedures/nouvelle?plan={{ l.id }}">créer</a>{% endif %}{% endfor %}</td></tr>
 {% endfor %}
 </table></div>
 {% endblock %}

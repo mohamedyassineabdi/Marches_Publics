@@ -9,7 +9,7 @@
   <div><button>{{ t('Rechercher') }}</button></div>
 </form>
 <div class="carte table-boite"><table><tr><th>Question</th><th>Thème</th><th>Dépôt</th><th>Statut</th><th>Réponse</th><th></th></tr>
-{% for x in questions %}<tr><td dir="auto">{{ x.question }}{% if x.faits %}<div class="doux">Faits : {{ x.faits }}</div>{% endif %}</td><td>{{ x.theme }}</td><td>{{ fr(x.date_depot) }} {{ x.reference }}</td>
+{% for x in questions %}<tr><td dir="auto">{{ x.question }}{% if x.faits %}<div class="doux">Faits : {{ x.faits }}</div>{% endif %}</td><td>{{ x.theme }}</td><td>{{ fr(x.date_depot) if x.date_depot else '—' }} {{ x.reference or '' }}</td>
 <td>{{ x.statut }}</td><td dir="auto">{% if x.reponse %}{{ x.reponse }}<div class="doux">{{ fr(x.date_reponse) }} · portée : {{ x.portee or 'à préciser' }}</div>{% else %}<span class="doux">aucune réponse : ne vaut pas position de l'ONMP</span>{% endif %}</td>
 <td>{% if peut('gerer_referentiel') %}<details><summary>modifier</summary><form method="post" class="champs"><input type="hidden" name="id" value="{{ x.id }}">{{ champs(spec, x, t) }}<div><button class="petit">{{ t('Enregistrer') }}</button></div></form></details>{% endif %}</td></tr>
 {% else %}<tr><td colspan="6" class="doux">Aucune question enregistrée par l'AFI.</td></tr>{% endfor %}</table>

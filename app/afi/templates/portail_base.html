@@ -1,0 +1,94 @@
+<!doctype html>
+{% set theme_ck = request.cookies.get('theme') if request is defined and request else None %}
+{% set theme = theme_ck if theme_ck in ('clair', 'sombre') else 'auto' %}
+{% set etat_c = request.query_params.get('etat', '') %}
+{% set chemin = request.url.path %}
+<html lang="{{ langue }}" dir="{{ 'rtl' if langue == 'ar' else 'ltr' }}" data-theme="{{ theme }}">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="{{ {'clair': 'light', 'sombre': 'dark'}.get(theme, 'light dark') }}">
+<title>{% block titre %}{{ t('Portail simulé des achats publics') }}{% endblock %}</title>
+<link rel="stylesheet" href="/static/portail.css">
+</head>
+<body class="portail">
+<div class="p-bandeau" role="note"><b>{{ t('Simulation') }}</b> · {{ t("Ce site n'est pas TUNEPS : portail de démonstration interne à l'AFI, entreprises et offres fictives, aucune publication réelle.") }}</div>
+
+<div class="p-utilitaire"><div class="p-cadre">
+  <span>{{ fr(aujourdhui) }} · {{ t('Acheteur') }} : {{ ACHETEUR }}</span>
+  <span class="p-utilitaire-d">
+    <a href="/langue/fr"{{ ' aria-current=true' if langue == 'fr' }}>Français</a>
+    <a href="/langue/ar" lang="ar"{{ ' aria-current=true' if langue == 'ar' }}>العربية</a>
+    <a href="/">{{ t("Retour à l'application AFI") }}</a>
+  </span>
+</div></div>
+
+<header class="p-entete"><div class="p-cadre p-entete-in">
+  <a class="p-marque" href="/portail">
+    <span class="p-embleme" aria-hidden="true"><i></i><b>e·AP</b></span>
+    <span><b>{{ t('Portail simulé des achats publics en ligne') }}</b>
+      <small>{{ t('Système de démonstration · avis, offres et résultats') }}</small></span></a>
+  <form class="p-recherche-rapide" method="get" action="/portail" role="search">
+    <label class="p-masque" for="q-rapide">{{ t('Rechercher un avis') }}</label>
+    <input id="q-rapide" type="search" name="q" value="{{ q if q is defined else '' }}" placeholder="{{ t('N° ou objet de l’avis') }}" dir="auto">
+    <button class="p-bouton">{{ t('Rechercher') }}</button>
+  </form>
+</div></header>
+
+<nav class="p-menu" aria-label="{{ t('Navigation du portail') }}"><div class="p-cadre">
+  {% set mode_c = request.query_params.get('mode', '') %}
+  <a href="/portail"{{ ' class=actif' if chemin == '/portail' and not etat_c and not mode_c and not request.query_params.get('tout') }}>{{ t('Accueil') }}</a>
+  <a href="/portail?mode=ao"{{ ' class=actif' if mode_c == 'ao' }}>{{ t('Avis A.O') }}</a>
+  <a href="/portail?mode=consultation"{{ ' class=actif' if mode_c == 'consultation' }}>{{ t('Consultations') }}</a>
+  <a href="/portail?etat=attribue"{{ ' class=actif' if etat_c == 'attribue' and not mode_c }}>{{ t("Résultats d'attribution") }}</a>
+  <a href="/portail?etat=infructueux"{{ ' class=actif' if etat_c in ('infructueux', 'annule') and not mode_c }}>{{ t('Infructueux et annulés') }}</a>
+  {% if peut('publier_avis') %}<a class="p-menu-action" href="/simulation/nouvelle">+ {{ t('Publier un avis (simulation)') }}</a>{% endif %}
+</div></nav>
+
+<div class="p-cadre p-corps">
+  <main class="p-page" id="contenu">
+    <p class="p-ariane"><a href="/portail">{{ t('Accueil') }}</a> › {% block ariane %}{{ t('Avis de mise en concurrence') }}{% endblock %}</p>
+    {% if message %}<div class="p-carte">{{ message }}</div>{% endif %}
+    {% block contenu %}{% endblock %}
+  </main>
+
+  <aside class="p-lateral" aria-label="{{ t('Informations') }}">
+    <section class="p-bloc"><h2>{{ t('Espace connexion') }}</h2>
+      <div class="p-bloc-c">
+        <p class="p-connecte"><span class="p-point" aria-hidden="true"></span>{{ t('Connecté (simulation)') }}</p>
+        <p><b dir="auto">{{ u.nom or u.login }}</b><br><span class="p-doux">{{ t(ROLES[u.role]) }}</span></p>
+        {% if peut('publier_avis') %}<p class="p-doux">{{ t("Votre rôle peut publier un avis pour l'acheteur public (art. 53).") }}</p>
+        {% else %}<p class="p-doux">{{ t('Consultation seule : la publication est réservée à la Direction Générale et au service des marchés (art. 53).') }}</p>{% endif %}
+      </div></section>
+    {% if stats is defined %}
+    <section class="p-bloc"><h2>{{ t('Statistiques des marchés') }}</h2>
+      <ul class="p-stats">
+        <li><a href="/portail?mode=ao">{{ t("Nombre appels d'offres") }}</a><b>{{ stats.ao }}</b></li>
+        <li><a href="/portail?mode=consultation">{{ t('Nombre consultations') }}</a><b>{{ stats.consultation }}</b></li>
+        {% for k, v in ETATS.items() if k != 'attribue_partiel' %}<li><a href="/portail?etat={{ k }}">{{ t(v[0]) }}</a><b>{{ compte[k] }}</b></li>{% endfor %}
+        <li><span>{{ t('Acheteurs enregistrés') }}</span><b>{{ stats.acheteurs }}</b></li>
+        <li><span>{{ t('Fournisseurs enregistrés') }} <small class="p-doux">({{ t('fictifs') }})</small></span><b>{{ stats.fournisseurs }}</b></li>
+      </ul></section>
+    {% endif %}
+    <section class="p-bloc"><h2>{{ t('Liens utiles') }}</h2>
+      <ul class="p-liens">
+        <li><a href="/simulation">{{ t('Simulations TUNEPS de l’application') }}</a></li>
+        <li><a href="/assistant">{{ t("Assistant Zayd") }}</a></li>
+        <li><a href="/referentiel">{{ t('Référentiel juridique (décret 2014-1039)') }}</a></li>
+        <li><a href="/droits">{{ t('Droits et classification') }}</a></li>
+      </ul></section>
+    <section class="p-bloc p-bloc-info"><h2>{{ t('Rappel') }}</h2>
+      <div class="p-bloc-c p-doux">{{ t("Les offres restent scellées jusqu'à la séance d'ouverture, le jour de la date limite (art. 58). Les résultats sont publiés avant la signature (art. 73).") }}</div></section>
+  </aside>
+</div>
+
+<footer class="p-pied"><div class="p-cadre p-pied-in">
+  <div><b>{{ t('Portail simulé des achats publics') }}</b>
+    <p>{{ t("Portail de démonstration interne à l'AFI. Les contrôles de recevabilité et les constats financiers sont calculés par l'application d'après le décret 2014-1039. Les décisions restent celles des commissions.") }}</p></div>
+  <div><b>{{ t('Rubriques') }}</b>
+    <p><a href="/portail?mode=ao">{{ t('Avis A.O') }}</a><br><a href="/portail?mode=consultation">{{ t('Consultations') }}</a><br><a href="/portail?etat=attribue">{{ t("Résultats d'attribution") }}</a><br><a href="/portail?etat=infructueux">{{ t('Infructueux et annulés') }}</a></p></div>
+  <div><b>{{ t('Avertissement') }}</b>
+    <p>{{ t("Ce site n'est pas TUNEPS : portail de démonstration interne à l'AFI, entreprises et offres fictives, aucune publication réelle.") }}</p></div>
+</div></footer>
+</body>
+</html>

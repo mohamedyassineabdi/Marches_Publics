@@ -29,6 +29,25 @@ DROITS = {
     "gerer_utilisateurs": {"admin"},
     "assistant": set(ROLES),
     "voir_journal": {"admin", "juridique", "dg"},
+    # Passation : le decret 2014-1039 confie la preparation, la publication, la signature et la notification a
+    # l'acheteur public (art. 28, 53, 74, 87) ; les commissions ouvrent, evaluent et proposent sans decider (art. 58, 63).
+    # A l'AFI, l'acheteur public est represente par la Direction Generale ; le service des marches prepare et publie pour
+    # son compte. Delegations de signature a confirmer par l'AFI (point CONF-06).
+    "lancer_procedure": {"marches"},
+    "publier_avis": {"marches", "dg"},
+    "signer_marche": {"dg"},
+}
+
+# Fondement de chaque droit (affiche dans la matrice des droits).
+FONDEMENTS = {
+    "lancer_procedure": "Art. 8, 11 et 28 : l'acheteur public prépare le plan, le besoin et le dossier d'appel à la "
+                        "concurrence ; à l'AFI, le service des marchés pour son compte. Les commissions n'engagent pas la procédure.",
+    "publier_avis": "Art. 53 : l'avis est publié pour l'acheteur public (Direction Générale), par le service des marchés "
+                    "habilité sur TUNEPS.",
+    "signer_marche": "Art. 73, 74 et 87 : l'acheteur public affiche le résultat, signe et notifie le marché et signe les "
+                     "avenants ; délégation de signature éventuelle à confirmer (CONF-06).",
+    "saisir_passation": "Art. 51, 58 à 67 : séances, ouverture, évaluation et propositions des commissions, secrétariat "
+                        "assuré par le service des marchés.",
 }
 
 

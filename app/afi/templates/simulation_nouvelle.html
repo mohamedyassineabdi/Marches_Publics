@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% block contenu %}
+<p class="fil-ariane"><a href="/simulation">← {{ t('Simulation TUNEPS') }}</a></p>
+<h1>{{ t('Publier sur TUNEPS (simulation)') }}</h1>
+<div class="avert"><b>{{ t('Simulation') }}</b> : {{ t("rien n'est publié sur TUNEPS. La procédure, les délais et le cautionnement sont calculés par le moteur de règles ; vérifiez les valeurs avant de confirmer.") }}</div>
+{% if not peut('publier_avis') %}
+<div class="carte"><h2>{{ t('Publication réservée') }}</h2>
+<p>{{ t("Le décret 2014-1039 confie la publication de l'avis à l'acheteur public (art. 53). À l'AFI, elle est faite par la Direction Générale ou par le service des marchés pour son compte. Votre rôle ne permet pas de publier ; vous pouvez consulter les avis et les offres sur le portail simulé.") }}</p>
+<p><a class="bouton second" href="/portail" target="_blank" rel="noopener">{{ t('Ouvrir le portail simulé') }} ↗</a></p></div>
+{% else %}
+<div class="carte">
+<form method="post" class="champs">
+  <div class="large"><label>{{ t("Objet de l'achat") }}</label><input type="text" name="objet" value="{{ v.objet }}" dir="auto" required></div>
+  <div><label>{{ t('Nature') }}</label><select name="nature"><option value="">{{ t("déduite de l'objet") }}</option>
+    {% for k, n in NATURES.items() %}<option value="{{ k }}"{{ ' selected' if k == v.nature }}>{{ libelle(n) }}</option>{% endfor %}</select></div>
+  <div><label>{{ t('Estimation TTC (DT)') }}</label><input type="text" name="montant" value="{{ v.montant }}" inputmode="decimal"></div>
+  <div><label>{{ t('ou quantité') }}</label><input type="text" name="quantite" value="{{ v.quantite }}" inputmode="numeric"></div>
+  <div><label>{{ t('× prix unitaire TTC (DT)') }}</label><input type="text" name="prix" value="{{ v.prix }}" inputmode="decimal"></div>
+  <div><label>{{ t('Nombre de lots') }}</label><input type="text" name="lots" value="{{ v.lots }}"></div>
+  <div><label>{{ t('Date de publication') }}</label><input type="date" name="date_publication" value="{{ v.date_publication }}"></div>
+  <div><label>{{ t('Validité des offres (jours, 120 au plus)') }}</label><input type="text" name="validite" value="{{ v.validite }}"></div>
+  <div><label><input type="checkbox" name="urgence" value="1"> {{ t("Urgence justifiée (appel d'offres : 15 jours au lieu de 30)") }}</label></div>
+  <div class="large"><label>{{ t("Motif de l'urgence (obligatoire si cochée)") }}</label><input type="text" name="motif_urgence" dir="auto"></div>
+  <div><button>{{ t('Publier (simulation)') }}</button></div>
+</form>
+<p class="doux">{{ t("La nature, la procédure (art. 5 et 50), la date limite (art. 53 ou 51), le cautionnement provisoire (art. 57) et la validité (art. 54) sont calculés par l'application et affichés dans la chronologie de la simulation.") }}</p>
+</div>
+{% endif %}
+{% endblock %}

@@ -4,7 +4,7 @@
 <p class="doux">Matrice appliquée par l'application. Le détail de la politique d'usage du modèle externe est dans <code>POLITIQUE_DONNEES.md</code>. À valider par l'AFI (point CONF-09).</p>
 <h2>Droits par rôle</h2>
 <div class="carte table-boite"><table><tr><th>Action</th>{% for k, v in ROLES.items() %}<th title="{{ v }}">{{ k }}</th>{% endfor %}</tr>
-{% for action, roles in DROITS.items() %}<tr><td>{{ action }}</td>{% for k in ROLES %}<td class="centre">{{ '✔' if k in roles else '' }}</td>{% endfor %}</tr>{% endfor %}</table>
+{% for action, roles in DROITS.items() %}<tr><td>{{ action }}{% if FONDEMENTS and FONDEMENTS.get(action) %}<div class="doux petit-texte">{{ FONDEMENTS[action] }}</div>{% endif %}</td>{% for k in ROLES %}<td class="centre">{{ '✔' if k in roles else '' }}</td>{% endfor %}</tr>{% endfor %}</table>
 <p class="doux">{% for k, v in ROLES.items() %}<b>{{ k }}</b> : {{ v }}{{ ' · ' if not loop.last }}{% endfor %}</p></div>
 <h2>Classification des données</h2>
 <div class="carte table-boite"><table><tr><th>Données</th><th>Classe</th><th>Accès</th><th>Mesures</th></tr>

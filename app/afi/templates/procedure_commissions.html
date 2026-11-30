@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% block contenu %}
+<p class="fil-ariane"><a href="/procedures/{{ p.id }}">← {{ t('Procédure') }}</a></p>
+<h1>{{ t('Commissions chargées') }} · <span dir="auto">{{ p.reference or '' }} {{ (p.objet or '')[:90] }}</span></h1>
+<p class="doux">{{ t("Pour chaque mission de la procédure, la commission chargée, le livrable attendu, l'échéance et l'état. Les membres liés à leur compte retrouvent ces missions dans l'Espace des commissions et reçoivent les alertes.") }}</p>
+{% if not lignes %}<div class="carte doux">{{ t("Consultation : la structure désignée par l'acheteur n'est pas une commission du décret ; aucune mission à rattacher.") }}</div>
+{% else %}
+<div class="carte">
+<form method="post" class="champs-tableau">
+<div class="table-boite"><table><tr><th>{{ t('Mission') }}</th><th>{{ t('Livrable') }}</th><th>{{ t('Commission chargée') }}</th><th>{{ t('Échéance') }}</th><th>{{ t('État') }}</th></tr>
+{% for l in lignes %}<tr><td>{{ t(l.info.libelle) }}<div class="doux">{{ l.info.article }}</div></td><td>{{ t(l.info.livrable) }}</td>
+<td>{% if peut('saisir_passation') %}<select name="commission_{{ l.mission }}" aria-label="{{ t('Commission chargée') }}"><option value="">{{ t('non rattachée') }}</option>
+  {% for c in l.choix %}<option value="{{ c.id }}"{{ ' selected' if (l.tache and l.tache.commission_id == c.id) }}>{{ c.nom }}{{ ' (' ~ t('proposée') ~ ')' if proposition.get(l.mission) == c.id and not l.tache }}</option>{% endfor %}</select>
+  {% else %}{{ l.tache.commission.nom if l.tache else '—' }}{% endif %}</td>
+<td class="nombre">{% if l.tache %}{{ fr(l.tache.etat.objectif) or '—' }}{% endif %}</td>
+<td>{% if l.tache %}<a href="/commissions/taches/{{ l.tache.id }}"><span class="badge {{ {'danger': 'b-depassee', 'attention': 'b-attention', 'ok': 'b-respectee'}.get(l.tache.etat.ton, '') }}">{{ t(l.tache.etat.libelle) }}</span></a>{% else %}<span class="doux">{{ t('non suivie') }}</span>{% endif %}</td></tr>{% endfor %}
+</table></div>
+{% if peut('saisir_passation') %}<div class="ligne-actions"><button>{{ t('Enregistrer') }}</button>
+  <button class="second" name="action" value="proposer">{{ t('Rattacher selon la proposition') }}</button></div>{% endif %}
+</form>
+<p class="doux">{{ t("Proposition : commission d'achats en procédure simplifiée (art. 51) ; commissions d'ouverture et d'évaluation sinon ; commission de contrôle interne ou supérieure selon le montant (art. 164) ; conseil d'administration (art. 163).") }}</p>
+</div>
+{% endif %}
+{% endblock %}

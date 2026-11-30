@@ -1,0 +1,80 @@
+{% extends "portail_base.html" %}
+{% block titre %}{{ a.reference }} · {{ t('Portail simulé des achats publics') }}{% endblock %}
+{% block ariane %}<a href="/portail?etat={{ 'attribue' if a.etat == 'attribue_partiel' else a.etat }}">{{ t(a.etat_lib) }}</a> › {{ a.reference }}{% endblock %}
+{% block contenu %}
+<section class="p-panneau">
+  <h1 class="p-panneau-t">{{ t("Fiche de l'avis") }} <span>{{ a.reference }}</span></h1>
+  <div class="p-panneau-c">
+    <div class="p-titre-avis">
+      <h2 dir="auto">{{ a.objet }}</h2>
+      <span class="p-etat {{ a.ton }}">{{ t(a.etat_lib) }}</span>
+    </div>
+    <table class="p-fiche">
+      <tr><th>{{ t('Acheteur public') }}</th><td>{{ ACHETEUR }}</td></tr>
+      <tr><th>{{ t('Procédure') }}</th><td>{{ t(a.type_lib) }}</td></tr>
+      <tr><th>{{ t('Nature') }}</th><td>{{ libelle(a.nature_lib) }}</td></tr>
+      <tr><th>{{ t('Date de publication') }}</th><td>{{ fr(a.publication) }}</td></tr>
+      <tr><th>{{ t('Date limite de réception') }}</th><td><b>{{ fr(a.limite) }} {{ t('à') }} {{ HEURE }}</b>, {{ t('ouverture le même jour') }}</td></tr>
+      {% if a.urgence %}<tr><th>{{ t('Urgence') }}</th><td>{{ a.urgence }}</td></tr>{% endif %}
+      <tr><th>{{ t('Cautionnement provisoire') }}</th><td>{{ montant(a.caution) if a.caution else t("non exigé (bureaux d'études, art. 57)") }}</td></tr>
+      <tr><th>{{ t('Validité des offres') }}</th><td>{{ a.validite }} {{ t('jours à compter du lendemain de la date limite') }}</td></tr>
+      <tr><th>{{ t('Estimation') }}</th><td>{{ montant(a.estimation) }} TTC <span class="p-doux">({{ t('donnée interne, affichée pour la simulation') }})</span></td></tr>
+    </table>
+    <div class="p-cas"><b>{{ t('Cas illustré') }} : {{ t(a.cas[0]) }}</b>{{ t(a.cas[1]) }}{% if a.cas[2] %} <span class="p-doux">({{ a.cas[2] }})</span>{% endif %}
+      {% if a.lien_app %}<div class="p-cas-action"><a class="p-bouton second" href="{{ a.lien_app }}">{{ t("Piloter cette simulation dans l'application") }} →</a></div>{% endif %}</div>
+  </div>
+</section>
+
+<section class="p-panneau">
+  <h2 class="p-panneau-t">{{ t('Offres reçues') }}{% if a.nb_offres is not none %} <span>{{ a.nb_offres }}</span>{% endif %}</h2>
+  {% if a.etat == 'en_cours' %}
+  <div class="p-panneau-c p-scelle"><b>{{ t("Offres scellées jusqu'à l'ouverture") }}</b>{{ t("Les offres déposées ne sont consultables qu'à la séance d'ouverture, le jour de la date limite") }} ({{ fr(a.limite) }}, art. 58).</div>
+  {% elif not a.offres %}
+  <div class="p-panneau-c p-doux">{{ t('Aucune offre reçue.') }}</div>
+  {% else %}
+  {% for lot in lots %}
+  {% if lots|length > 1 %}<h3 class="p-lot">{{ t('Lot') }} {{ lot }}</h3>{% endif %}
+  <div class="p-table"><table class="p-liste p-offres">
+  <thead><tr><th>{{ t('Entreprise (fictive)') }}</th><th>{{ t('Arrivée') }}</th><th class="p-num">{{ t('Montant TTC') }}</th><th>{{ t('Validité · cautionnement') }}</th><th>{{ t('Contrôles') }}</th><th>{{ t('Décision de la commission') }}</th></tr></thead>
+  <tbody>
+  {% for o in a.offres if o.lot == lot %}<tr>
+    <td><b>{{ o.nom }}</b></td>
+    <td class="p-num">{{ o.arrivee[:10] }}<div class="p-doux p-petit">{{ o.arrivee[11:16] }}</div></td>
+    <td class="p-num">{{ montant(o.lu) }}{% if o.corrige != o.lu %}<span class="p-corrige">{{ t('corrigé') }} : {{ montant(o.corrige) }}</span>{% endif %}</td>
+    <td>{{ o.validite }} j · {{ {'oui': t('caution jointe'), 'non': t('caution absente'), 'dispense': t('caution non exigée')}.get(o.caution, o.caution) }}</td>
+    <td><span class="p-etat {{ {'danger': 'danger', 'attention': 'attention', 'info': 'info', 'ok': 'ok'}.get(o.controle.ton, 'info') }}">{{ t(o.controle.conclusion) }}</span>
+      <ul class="p-points">{% for p in o.controle.points if p.resultat in ('rejet', 'ecart', 'regulariser') %}<li>{{ t(p.point) }} : {{ p.detail }} <span class="p-doux">({{ p.source }})</span></li>{% endfor %}
+      {% for f in o.financier %}<li>{{ f.point }} : {{ f.constat }}</li>{% endfor %}</ul>
+      {% if o.precisions %}<div class="p-doux">{{ o.precisions }}</div>{% endif %}</td>
+    <td>{% if o.decision == 'retenue' %}<span class="p-etat ok">{{ t('retenue') }}</span>{% elif o.decision == 'ecartee' %}<span class="p-etat danger">{{ t('écartée') }}</span><div class="p-doux">{{ o.motif }}</div>{% else %}<span class="p-doux">{{ t('à prendre') }}</span>{% endif %}</td>
+  </tr>{% endfor %}
+  </tbody></table></div>
+  {% endfor %}
+  {% endif %}
+</section>
+
+{% if a.resultat %}
+<section class="p-panneau">
+  <h2 class="p-panneau-t">{{ t("Résultat d'attribution") }}</h2>
+  <div class="p-panneau-c"><table class="p-fiche">
+    <tr><th>{{ t('Attributaire') }}</th><td><b>{{ a.resultat.nom }}</b>{% if lots|length > 1 %} ({{ t('lot') }} {{ a.resultat.lot }}){% endif %}</td></tr>
+    <tr><th>{{ t('Montant') }}</th><td>{{ montant(a.resultat.montant) }} TTC</td></tr>
+    <tr><th>{{ t('Publié le') }}</th><td>{{ fr(a.resultat.date) }} <span class="p-doux">(art. 73)</span></td></tr>
+  </table></div>
+</section>
+{% elif a.etat == 'infructueux' %}
+<section class="p-panneau"><h2 class="p-panneau-t">{{ t('Résultat') }}</h2>
+  <div class="p-panneau-c"><span class="p-etat danger">{{ t('Infructueux') }}</span> {{ t("Aucune offre recevable : nouvelle mise en concurrence (art. 69).") }}</div></section>
+{% elif a.etat == 'annule' %}
+<section class="p-panneau"><h2 class="p-panneau-t">{{ t('Résultat') }}</h2>
+  <div class="p-panneau-c"><span class="p-etat danger">{{ t('Annulé') }}</span> {{ t("Annulation par l'acheteur public ; les candidats en sont informés (art. 69).") }}</div></section>
+{% endif %}
+
+<section class="p-panneau">
+  <h2 class="p-panneau-t">{{ t('Historique de l’avis') }}</h2>
+  <div class="p-table"><table class="p-liste">
+    <tbody>{% for d, txt, art in a.evenements %}<tr><td class="p-num p-date">{{ fr(d) }}</td><td>{{ txt }}{% if art %} <span class="p-doux">({{ art }})</span>{% endif %}</td></tr>
+    {% else %}<tr><td class="p-doux p-vide">{{ t('Aucun événement.') }}</td></tr>{% endfor %}</tbody>
+  </table></div>
+</section>
+{% endblock %}

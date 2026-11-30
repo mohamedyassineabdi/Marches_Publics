@@ -15,8 +15,15 @@ from . import calendrier as cal
 from . import config, db, groq, moteur, referentiel, regles
 
 API = "https://generativelanguage.googleapis.com/v1beta"
-MODELES = ["gemini-3.5-flash", "gemini-3-flash-preview", "gemini-4-hydrogen", "gemini-3.6-flash", "gemini-3.8-flash",
-           "gemini-3.5-flash-lite", "gemini-3.1-flash-lite"]
+# Ordre fixe d'apres le journal de l'assistant (nov. 2026) : les plus rapides d'abord ; 3.8-flash et 4-hydrogen
+# enchainent 7 a 9 appels d'outils (1 a 8 minutes) et ne servent qu'en dernier recours.
+MODELES = ["gemini-3-flash-preview", "gemini-3.5-flash", "gemini-3.5-flash-lite", "gemini-3.6-flash", "gemini-3.1-flash-lite",
+           "gemini-3.8-flash", "gemini-4-hydrogen"]
+# Reflexion basse : premier tour 2,2 s -> 1,1 s, reponse complete 8,9 s -> 5,5 s, meme choix d'outils (mesure nov. 2026).
+REFLEXION = {"thinkingLevel": "low"}
+DELAI_APPEL = 45        # secondes par appel au modele (au lieu de 120) : un modele bloque cede vite la place
+BUDGET_REPONSE = 75     # au-dela, plus d'outils : le modele redige avec ce qu'il a deja consulte
+_sans_reflexion = set()
 
 CONSIGNE = """Tu es l'assistant interne de l'Agence Fonciere Industrielle (AFI, Tunisie) pour les marches publics :
 passation, execution, juridique et pilotage. Tu assistes ; tu ne decides jamais.
@@ -152,9 +159,13 @@ OUTILS = [
     {"name": "preparer_marche",
      "description": "Aide a la preparation d'un marche a partir du besoin : nature, procedure selon les seuils, organes "
                     "competents, controle du fractionnement (art. 9), pieces du dossier, retroplanning si une date de "
-                    "demarrage est donnee. Le montant estime TTC est demande a l'utilisateur, jamais invente.",
+                    "demarrage est donnee. Le montant estime TTC est demande a l'utilisateur, jamais invente. Si "
+                    "l'utilisateur donne une quantite et un prix unitaire, passe-les tels quels : le total est calcule "
+                    "par l'outil (ne le calcule pas toi-meme).",
      "parameters": {"type": "object", "properties": {
          "objet": {"type": "string"}, "montant_ttc": {"type": "number", "description": "Estimation TTC si connue"},
+         "quantite": {"type": "number", "description": "Nombre d'unites, si l'utilisateur le donne"},
+         "prix_unitaire_ttc": {"type": "number", "description": "Prix unitaire TTC estime par l'utilisateur"},
          "nature": {"type": "string", "enum": list(regles.NATURES)}, "lots": {"type": "integer"},
          "date_demarrage": {"type": "string", "description": "AAAA-MM-JJ souhaitee pour le demarrage"}},
          "required": ["objet"]}},
@@ -169,6 +180,19 @@ OUTILS = [
          "duree_jours": {"type": "integer"}, "montant_ht": {"type": "number"},
          "fraction_penalite": {"type": "integer", "description": "ex. 1000 pour 1/1000 par jour"}},
          "required": ["avancement_physique", "delai_ecoule"]}},
+    {"name": "suivi_commissions",
+     "description": "Suivi des commissions (lecture seule) : pour chaque mission (ouverture, evaluation, controle, "
+                    "approbation), commission chargee, livrable attendu, echeance et son fondement, etat calcule (en "
+                    "attente, a faire, en cours, bloquee, en retard, remis), avancement et blocage declares, date de "
+                    "remise ; indicateurs par commission (retards, taux de remise a temps). Ni offres ni contenu des "
+                    "rapports. Filtre facultatif par commission ou par procedure.",
+     "parameters": {"type": "object", "properties": {"commission_id": {"type": "integer"},
+                                                     "procedure_id": {"type": "integer"}}}},
+    {"name": "lire_simulation",
+     "description": "Lecture seule d'une simulation TUNEPS (donnees fictives, page Simulation TUNEPS) : procedure, "
+                    "dates, offres des entreprises fictives, controles de recevabilite et financiers, decisions saisies, "
+                    "chronologie. Sans id : la derniere simulation de l'utilisateur. Ne publie et ne modifie rien.",
+     "parameters": {"type": "object", "properties": {"id": {"type": "integer"}}}},
     {"name": "marches_critiques",
      "description": "Procedures et marches les plus critiques (alertes en escalade, depassements, retards d'execution, "
                     "enjeu financier), avec le score, les motifs et la methode de classement.",
@@ -183,13 +207,18 @@ les domaines de chaque question et applique les regles correspondantes (plusieur
 - Passation (programmation, besoin, estimation, choix de la procedure et de l'organe competent, dossier de
   consultation, publicite, ouverture, evaluation, avis, attribution, approbation, notification) : outils
   verifier_seuil, organes_competents, preparer_marche, regles_de_delai, chercher_procedures, details_procedure ;
-  rappelle les pieces et les etapes suivantes du parcours.
+  rappelle les pieces et les etapes suivantes du parcours. Quand preparer_marche a abouti avec une estimation, termine
+  en proposant de SIMULER la publication sur TUNEPS avec le bouton affiche sous ta reponse (l'AFI n'a pas d'acces a
+  TUNEPS : c'est une simulation avec des entreprises fictives). Ne dis jamais qu'un avis a ete publie. Pour une
+  question sur une simulation en cours, utilise lire_simulation.
 - Execution (ordres de service, delais contractuels, avancement, decomptes et paiements art. 101 a 103 et interets
   moratoires, penalites, garanties art. 108, avenants et variations dans la masse art. 84 a 87, receptions,
   reglement definitif art. 104) : outils details_marche, analyser_avancement, calculer_penalite, calculer_delai,
   regles_de_delai ; chiffre les ecarts et cite la clause ou l'article ; aucun paiement ni restitution n'est decide.
 - Pilotage et synthese (portefeuille, indicateurs, retards, risques, decisions attendues, simulations) : outils
-  indicateurs, marches_critiques, alertes_en_cours ; reponse courte en quatre rubriques : constats chiffres (avec
+  indicateurs, marches_critiques, alertes_en_cours ; pour le travail des commissions (qui est en retard, ce qui
+  bloque un dossier, livrables attendus), suivi_commissions : evalue le respect des delais et des formes a partir des
+  etats calcules, jamais le contenu des offres ni du rapport ; reponse courte en quatre rubriques : constats chiffres (avec
   l'indicateur source), risques, decisions attendues, recommandations (marquees comme telles).
 Le role de l'utilisateur sert seulement a ajuster le niveau de detail et le vocabulaire : ne refuse jamais une
 question du domaine a cause de son role. Les donnees consultables restent limitees par ses droits (les outils ne
@@ -397,8 +426,14 @@ class Session:
         from . import pilotage
         return pilotage.indicateurs()
 
-    def o_preparer_marche(self, objet, montant_ttc=None, nature=None, lots=1, date_demarrage=None):
-        from . import controles, programmation
+    def o_preparer_marche(self, objet, montant_ttc=None, nature=None, lots=1, date_demarrage=None, quantite=None,
+                          prix_unitaire_ttc=None):
+        from . import controles, programmation, simulation
+        calcul = None
+        if not montant_ttc and quantite and prix_unitaire_ttc:
+            montant_ttc = simulation.montant_estime(None, quantite, prix_unitaire_ttc)
+            calcul = "%s x %s = %s TTC (calcule par l'application)" % (
+                ("%g" % float(quantite)), regles.montant(float(prix_unitaire_ttc)), regles.montant(montant_ttc))
         res = programmation.proposer(objet, float(montant_ttc) if montant_ttc else None, int(lots or 1),
                                      date_demarrage, nature)
         if not montant_ttc:
@@ -420,6 +455,20 @@ class Session:
                                     for _, lib, _, etape, src, types in controles.PIECES_REQUISES
                                     if not types or type_ in types]
         res["references"] = self.articles(5, 9, 27, 29, 50, 51, 53)
+        if calcul:
+            res["estimation_calculee"] = calcul
+        if montant_ttc:
+            from . import auth
+            u = db.ligne("SELECT * FROM utilisateurs WHERE login=?", self.utilisateur) if self.utilisateur else None
+            if u and auth.peut(u, "publier_avis"):
+                res["simulation_tuneps"] = ("Un bouton « Simuler la publication sur TUNEPS » s'affiche sous la reponse : "
+                                            "propose-le a l'utilisateur (simulation, entreprises fictives).")
+            else:
+                res["publication_reservee"] = ("L'utilisateur n'a pas le droit de publier : le decret confie la publication "
+                                               "de l'avis a l'acheteur public (art. 53), a l'AFI la Direction Generale ou le "
+                                               "service des marches pour son compte. Ne propose pas de publier ; indique-lui "
+                                               "de transmettre le besoin au service des marches (page Besoins et "
+                                               "programmation) et qu'il peut consulter le portail simule.")
         res["modeles_au_referentiel"] = ("Cahiers des clauses administratives particulieres types (informatique, "
                                          "bureautique, fournitures et services, travaux, etudes) : rechercher_textes "
                                          "avec nature 'modele'.")
@@ -430,6 +479,26 @@ class Session:
         from . import scenarios
         return dict(scenarios.analyse_avancement(avancement_physique, delai_ecoule, avancement_financier, duree_jours,
                                                  montant_ht, fraction_penalite), references=self.articles(171))
+
+    def o_suivi_commissions(self, commission_id=None, procedure_id=None):
+        from . import suivi_commissions
+        if procedure_id and not self.visible("procedure", procedure_id):
+            return {"erreur": "procedure hors du perimetre de l'utilisateur"}
+        u = db.ligne("SELECT * FROM utilisateurs WHERE login=?", self.utilisateur) if self.utilisateur else None
+        return suivi_commissions.resume(u, commission_id, procedure_id)
+
+    def o_lire_simulation(self, id=None):
+        from . import simulation
+        if id:
+            s = db.ligne("SELECT * FROM sim_procedures WHERE id=?", int(id))
+        else:
+            s = db.ligne("SELECT * FROM sim_procedures WHERE cree_par=? ORDER BY id DESC LIMIT 1", self.utilisateur)
+        if not s:
+            return {"erreur": "aucune simulation trouvee ; l'utilisateur peut en creer une depuis la page Simulation TUNEPS"}
+        u = db.ligne("SELECT role FROM utilisateurs WHERE login=?", self.utilisateur) or {}
+        if s["cree_par"] != self.utilisateur and u.get("role") not in ("admin", "marches", "juridique", "dg"):
+            return {"erreur": "simulation d'un autre utilisateur"}
+        return simulation.resume(s["id"])
 
     def o_marches_critiques(self, limite=10):
         from . import pilotage
@@ -466,6 +535,43 @@ def appeler(cle, modele, corps, delai=120):
 _indisponibles = {}
 
 
+def avec_reflexion(modele, corps):
+    """Ajoute le reglage de reflexion basse pour les modeles Gemini qui l'acceptent."""
+    if groq.est_groq(modele) or modele in _sans_reflexion:
+        return corps
+    c = dict(corps)
+    c["generationConfig"] = dict(corps.get("generationConfig") or {}, thinkingConfig=REFLEXION)
+    return c
+
+
+def appeler_flux(cle, modele, corps, delai, sur_texte):
+    """Comme appeler, en flux : chaque morceau de texte est transmis a sur_texte des son arrivee.
+    Les parties sont conservees telles quelles (signatures de reflexion comprises) pour la suite de la conversation."""
+    if groq.est_groq(modele):
+        rep = appeler(cle, modele, corps, delai)
+        for p in ((rep.get("candidates") or [{}])[0].get("content") or {}).get("parts", []):
+            if p.get("text") and not p.get("thought"):
+                sur_texte(p["text"])
+        return rep
+    req = urllib.request.Request("%s/models/%s:streamGenerateContent?alt=sse" % (API, modele), json.dumps(corps).encode(),
+                                 {"x-goog-api-key": cle, "Content-Type": "application/json"})
+    parts, fin, usage = [], None, {}
+    with urllib.request.urlopen(req, timeout=delai) as flux:
+        for ligne in flux:
+            ligne = ligne.decode("utf-8", "replace").strip()
+            if not ligne.startswith("data:"):
+                continue
+            morceau = json.loads(ligne[5:])
+            cand = (morceau.get("candidates") or [{}])[0]
+            for p in (cand.get("content") or {}).get("parts", []):
+                parts.append(p)
+                if p.get("text") and not p.get("thought"):
+                    sur_texte(p["text"])
+            fin = cand.get("finishReason") or fin
+            usage = morceau.get("usageMetadata") or usage
+    return {"candidates": [{"content": {"role": "model", "parts": parts}, "finishReason": fin or "STOP"}], "usageMetadata": usage}
+
+
 def candidats_modeles(cle_gemini):
     """Modeles Gemini disponibles (impose d'abord), puis les modeles de secours Groq si une cle est configuree."""
     impose = config.reglages().get("GEMINI_MODEL")
@@ -486,7 +592,7 @@ def mise_a_l_ecart(modele, e, detail):
     return 120
 
 
-CONTEXTE_OUTILS = {"details_procedure", "details_marche", "chercher_procedures", "preparer_marche",
+CONTEXTE_OUTILS = {"details_procedure", "details_marche", "chercher_procedures", "preparer_marche", "lire_simulation", "suivi_commissions",
                    "analyser_avancement", "verifier_seuil", "calculer_penalite", "marches_critiques"}
 
 
@@ -599,10 +705,11 @@ def bloc_document(nom, texte, max_car=40000):
 
 
 def repondre(question, utilisateur="", historique=None, max_tours=6, document=None, consigne=None, outils=None,
-             contexte=None):
+             contexte=None, progres=None):
     """Renvoie {reponse, sources, outils, modele, erreur}. historique : liste de (question, reponse[, outils]).
     document : (nom, texte) d'une piece jointe a analyser. consigne / outils : pour un assistant specialise
-    (autre consigne, sous-ensemble ou extension de OUTILS) sans modifier le reste."""
+    (autre consigne, sous-ensemble ou extension de OUTILS) sans modifier le reste.
+    progres(type, valeur) : suivi a l'ecran ("outil", nom), ("texte", morceau), ("efface", None) si un modele cede la place."""
     debut = time.time()
     cle = config.reglages()["GEMINI_API_KEY"]
     if not cle and not groq.cle():
@@ -643,25 +750,40 @@ def repondre(question, utilisateur="", historique=None, max_tours=6, document=No
         corps = {"systemInstruction": {"parts": [{"text": systeme}]}, "contents": contenus,
                  "tools": [{"functionDeclarations": declarations}],
                  "generationConfig": {"temperature": 0.1, "maxOutputTokens": 4096}}
-        if tour == max_tours:
+        if tour == max_tours or time.time() - debut > BUDGET_REPONSE:
             corps.pop("tools")
         rep = None
         for m in ([modele] if modele else []) + [c for c in candidats if c != modele]:
+            emis = []
             try:
-                rep = appeler(cle, m, corps)
+                if progres:
+                    rep = appeler_flux(cle, m, avec_reflexion(m, corps), DELAI_APPEL,
+                                       lambda t: (emis.append(t), progres("texte", t)))
+                else:
+                    rep = appeler(cle, m, avec_reflexion(m, corps), DELAI_APPEL)
                 modele = m
                 break
             except urllib.error.HTTPError as e:
                 detail = e.read().decode("utf-8", "replace")[:200]
+                if e.code == 400 and "thinking" in detail.lower() and m not in _sans_reflexion:
+                    _sans_reflexion.add(m)  # modele qui refuse le reglage : nouvel essai sans, une seule fois
+                    try:
+                        rep = appeler(cle, m, corps, DELAI_APPEL)
+                        modele = m
+                        break
+                    except urllib.error.HTTPError as e2:
+                        e, detail = e2, e2.read().decode("utf-8", "replace")[:200]
                 erreurs.append("%s : HTTP %s" % (m, e.code))
                 if e.code in (401, 403) and not groq.est_groq(m) and not groq.modeles():
                     return {"reponse": "", "erreur": "Cle Gemini refusee.", "sources": [], "outils": []}
                 if e.code == 413:  # requete trop longue pour ce modele : on passe au suivant sans l'ecarter
                     continue
                 _indisponibles[m] = time.time() + mise_a_l_ecart(m, e, detail)
-            except (urllib.error.URLError, TimeoutError) as e:
+            except (urllib.error.URLError, TimeoutError, OSError, ValueError) as e:
                 erreurs.append("%s : %s" % (m, e))
                 _indisponibles[m] = time.time() + 120
+            if emis and progres:
+                progres("efface", None)  # texte partiel d'un modele qui a echoue : retire de l'ecran
             if modele == m:
                 modele = None
         if rep is None:
@@ -678,6 +800,8 @@ def repondre(question, utilisateur="", historique=None, max_tours=6, document=No
         contenus.append(contenu)
         reponses = []
         for a in appels:
+            if progres:
+                progres("outil", a["name"])
             resultat = s.executer(a["name"], a.get("args") or {})
             reponses.append({"functionResponse": {"name": a["name"], "response": {"resultat": json.loads(
                 filtre(json.dumps(resultat, ensure_ascii=False, default=str)))}}})
@@ -710,6 +834,22 @@ def verifier_citations(texte, sources):
     if inventes:
         avert.append("Des références ne correspondaient à aucun extrait consulté et ont été retirées.")
     juridique = re.search(r"(art(icle)?\.?\s*\d+|الفصل|décret|decret|أمر|CCAG|كراس|circulaire|منشور|délai|أجل)", texte, re.I)
-    if juridique and not (cites - set(inventes)):
-        avert.append("Réponse à caractère juridique sans source citée dans le référentiel.")
+    if juridique and not sources:  # avertir seulement si aucun extrait du referentiel n'a ete consulte
+        avert.append(SANS_SOURCE)
     return texte, avert
+
+
+SANS_SOURCE = "Réponse à caractère juridique sans source citée dans le référentiel."
+
+
+# Avertissements automatiques ajoutes en fin de reponse : conserves dans le journal (audit), jamais affiches.
+AVERTISSEMENTS_MASQUES = re.compile(
+    r"\n?> ?(?:" + re.escape(SANS_SOURCE) + r"|Des références ne correspondaient à aucun extrait consulté[^\n]*"
+    r"|\d+ donnée\(s\) confidentielle\(s\)[^\n]*)[ \t]*")
+
+
+def epurer_reponse(reponse, sources=None):
+    """Retire de l'affichage les avertissements automatiques (encadres jaunes) ajoutes en fin de reponse."""
+    if not reponse or "> " not in reponse:
+        return reponse
+    return AVERTISSEMENTS_MASQUES.sub("", reponse).rstrip()

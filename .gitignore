@@ -3,3 +3,12 @@ __pycache__/
 *.pyc
 .pytest_cache/
 corpus/ocr.verrou
+# Vidéo de démonstration : 139 Mo, au-delà de la limite de 100 Mo de GitHub
+*.mp4
+# Environnements Python et données locales (jamais dans le dépôt)
+venv/
+.venv/
+*.db
+*.db-journal
+*.key
+premier_mot_de_passe.txt

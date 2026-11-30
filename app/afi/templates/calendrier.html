@@ -2,6 +2,13 @@
 {% block contenu %}
 <h1>Calendrier des commissions et responsables</h1>
 <p class="doux">Séances, échéances des commissions, jours fériés et responsables habilités (DON-04).</p>
+<section class="carte calendrier" data-calendrier aria-label="Calendrier">
+  <ol class="cal-donnees" hidden>
+    {% for e in avis %}<li data-date="{{ e.echeance }}" data-type="echeance" data-lien="{{ e.lien }}">{{ e.libelle }} · {{ (e.titre or '')[:70] }}</li>{% endfor %}
+    {% for s in seances %}<li data-date="{{ s.date }}" data-type="seance" data-heure="{{ s.heure or '' }}" data-lien="/commissions/{{ s.commission_id }}">{{ s.commission }}{{ ' · ' ~ s.reference if s.reference }}</li>{% endfor %}
+    {% for f in feries %}<li data-date="{{ f.date }}" data-type="ferie">{{ f.libelle }}</li>{% endfor %}
+  </ol>
+</section>
 <div class="grille2">
 <div class="carte"><h2>Échéances à venir</h2><table><tr><th>Date</th><th>Échéance</th><th>Objet</th></tr>
 {% for e in avis %}<tr><td>{{ fr(e.echeance) }}</td><td>{{ e.libelle }}<div class="doux">{{ e.article }}</div></td><td><a href="{{ e.lien }}">{{ e.titre[:60] }}</a></td></tr>
@@ -17,4 +24,5 @@
 <div class="carte"><h2>Responsables habilités (comptes)</h2><table>{% for r in responsables %}<tr><td>{{ r.nom }}</td><td>{{ ROLES[r.role] }}</td><td class="doux">{{ r.direction }}</td></tr>{% endfor %}</table></div>
 <div class="carte"><h2>Membres des commissions</h2><table>{% for m in membres %}<tr><td>{{ m.nom }}</td><td>{{ m.qualite }}</td><td class="doux">{{ m.commission }}</td></tr>{% else %}<tr><td class="doux">Compositions non renseignées.</td></tr>{% endfor %}</table></div>
 </div>
+<script src="/static/calendrier.js" defer></script>
 {% endblock %}

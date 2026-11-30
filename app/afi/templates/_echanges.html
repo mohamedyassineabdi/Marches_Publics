@@ -2,14 +2,19 @@
 <article class="echange" data-echange="{{ c.id }}">
   <div class="q" dir="auto">{{ c.question }}</div>
   <div class="r" dir="auto">{{ c.reponse|md }}
+    {% set prep = c.outils|selectattr('outil', 'equalto', 'preparer_marche')|list %}
+    {% if prep %}{% set a = prep[-1].arguments or {} %}{% if a.montant_ttc or (a.quantite and a.prix_unitaire_ttc) %}
+    {% set peut_publier = peut('publier_avis') if peut is defined else true %}
+    {% if peut_publier %}<div class="ligne-actions action-simulation"><a class="bouton petit" href="/simulation/nouvelle?{{ {'objet': a.objet or '', 'montant': a.montant_ttc or '', 'quantite': a.quantite or '', 'prix': a.prix_unitaire_ttc or '', 'nature': a.nature or '', 'lots': a.lots or 1}|urlencode }}">{{ t('Simuler la publication sur TUNEPS') }}</a>
+      <span class="doux">{{ t('Simulation : rien n’est publié, entreprises fictives.') }}</span></div>
+    {% else %}<div class="doux action-simulation">{{ t("Publication de l'avis réservée à l'acheteur public : Direction Générale et service des marchés (art. 53).") }}</div>{% endif %}
+    {% endif %}{% endif %}
     {% if c.sources %}<details><summary>{{ t('Sources') }} ({{ c.sources|length }})</summary>
       {% for s in c.sources %}<div class="source" id="s{{ c.id }}-{{ loop.index }}"><b>[S{{ loop.index }}]</b>
         <a href="/referentiel/{{ s.document_id }}{{ '?article=' ~ s.article if s.article }}">{{ s.titre }}</a>{% if s.article %}, art. {{ s.article }}{% endif %}, p. {{ s.page }}
         · <span class="doux">{{ s.nature }} · {{ s.statut }} · {{ s.origine }}</span>
         {% if s.url %} · <a href="{{ s.url }}" target="_blank" rel="noopener">source officielle</a>{% endif %}
         <div class="doux" dir="auto">{{ s.extrait[:300] }}</div></div>{% endfor %}</details>{% endif %}
-    {% if c.outils and c.sources %}<details><summary>Outils utilisés ({{ c.outils|length }})</summary><ul class="etapes">{% for o in c.outils %}<li>{{ o.outil }} {{ o.arguments }}</li>{% endfor %}</ul></details>{% endif %}
-    {% if c.modele and 'lite' in c.modele %}<div class="avert">Réponse d'un modèle allégé : vérifiez les sources.</div>{% endif %}
     <div class="pied doux"><span>{{ c.duree }} s</span>
       <button type="button" class="lien-discret" data-copier hidden>Copier</button>
       <details class="en-ligne"><summary>{{ t('Signaler une erreur') }}</summary>

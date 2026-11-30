@@ -12,13 +12,28 @@
   {% if peut('saisir_passation') %}<div><button class="petit">{{ t('Enregistrer') }}</button></div>{% endif %}</form></div>
 
 <h2 id="membres">Membres</h2>
-<div class="carte table-boite"><table><tr><th>Nom</th><th>Qualité</th><th>Fonction</th><th>Suppléant</th><th>Désignation</th><th>Actif</th><th></th></tr>
+<div class="carte table-boite"><table><tr><th>Nom</th><th>Qualité</th><th>Fonction</th><th>Suppléant</th><th>Désignation</th><th>Actif</th><th>{{ t('Compte (alertes)') }}</th><th></th></tr>
 {% for m in membres %}<tr><td>{{ m.nom }}</td><td>{{ m.qualite }}</td><td>{{ m.fonction }}</td><td>{{ 'oui' if m.suppleant }}</td><td class="doux">{{ m.decision }}</td><td>{{ 'oui' if m.actif else 'non' }}</td>
+<td>{% if peut('saisir_passation') %}<form method="post" action="/commissions/{{ c.id }}/membres/{{ m.id }}/compte" class="ligne-actions"><select name="login" aria-label="{{ t('Compte utilisateur') }}"><option value="">{{ t('aucun') }}</option>{% for x in comptes %}<option value="{{ x.login }}"{{ ' selected' if x.login == m.login }}>{{ x.nom }} ({{ x.login }})</option>{% endfor %}</select><button class="petit second">{{ t('Lier') }}</button></form>{% else %}{{ m.login or '—' }}{% endif %}</td>
 <td>{% if peut('saisir_passation') %}<details><summary>modifier</summary><form method="post" action="/commissions/{{ c.id }}/membres" class="champs">
 <input type="hidden" name="id" value="{{ m.id }}">{{ champs(F_MEMBRE, m, t) }}<div><button class="petit">{{ t('Enregistrer') }}</button></div></form></details>{% endif %}</td></tr>
-{% else %}<tr><td colspan="7" class="doux">Aucun membre saisi.</td></tr>{% endfor %}</table>
+{% else %}<tr><td colspan="8" class="doux">Aucun membre saisi.</td></tr>{% endfor %}</table>
+<p class="doux">{{ t("Un membre lié à son compte reçoit les alertes de la commission (livrable proche de l'échéance, en retard ou bloqué) et retrouve ses dossiers dans l'Espace des commissions.") }}</p>
 {% if peut('saisir_passation') %}<details><summary>{{ t('Ajouter') }} un membre</summary><form method="post" action="/commissions/{{ c.id }}/membres" class="champs">
 {{ champs(F_MEMBRE[:-1], {}, t) }}<div><button class="petit">{{ t('Ajouter') }}</button></div></form></details>{% endif %}</div>
+
+<h2 id="dossiers">{{ t('Dossiers et livrables') }}</h2>
+<div class="carte">
+<div class="ligne-actions"><span class="badge">{{ indic.total }} {{ t('mission(s)') }}</span><span class="badge">{{ indic.en_cours }} {{ t('à faire ou en cours') }}</span>
+  <span class="badge {{ 'b-depassee' if indic.en_retard }}">{{ indic.en_retard }} {{ t('en retard') }}</span><span class="badge {{ 'b-attention' if indic.bloquees }}">{{ indic.bloquees }} {{ t('bloquée(s)') }}</span>
+  <span class="badge">{{ indic.remis }} {{ t('remis') }}{% if indic.taux_a_temps is not none %} · {{ indic.taux_a_temps }} % {{ t('à temps') }}{% endif %}</span></div>
+<div class="table-boite"><table><tr><th>{{ t('Procédure') }}</th><th>{{ t('Livrable') }}</th><th>{{ t('Échéance') }}</th><th>{{ t('État') }}</th><th>{{ t('Avancement') }}</th></tr>
+{% for x in taches_com %}<tr><td><a href="/commissions/taches/{{ x.id }}" dir="auto">{{ x.titre }}</a></td><td>{{ t(x.mission_info.livrable) }}</td>
+<td class="nombre">{{ fr(x.etat.objectif) or '—' }}{% if not x.etat.echeance and x.etat.objectif %} <span class="doux">({{ t('fin prévue') }})</span>{% endif %}</td>
+<td><span class="badge ton-{{ x.etat.ton }} {{ {'danger': 'b-depassee', 'attention': 'b-attention', 'ok': 'b-respectee'}.get(x.etat.ton, '') }}">{{ t(x.etat.libelle) }}</span>{% if x.etat.jours and x.etat.code in ('en_retard', 'remis_en_retard') %} <span class="doux">{{ x.etat.jours }} j</span>{% endif %}</td>
+<td>{{ 100 if x.etat.code in ('remis', 'remis_en_retard') else x.avancement_pct }} %{% if x.blocage %}<div class="doux">{{ x.blocage }}</div>{% endif %}</td></tr>
+{% else %}<tr><td colspan="5" class="doux">{{ t("Aucun dossier rattaché. Rattachez les commissions depuis la fiche d'une procédure (« Commissions chargées »).") }}</td></tr>{% endfor %}
+</table></div></div>
 
 <h2 id="seances">Séances</h2>
 {% for s in seances %}<div class="carte"><h3>{{ fr(s.date) }} {{ s.heure }} · {{ s.objet }}{% if s.procedure_id %} · <a href="/procedures/{{ s.procedure_id }}/controle#seances">{{ s.reference or 'procédure' }}</a>{% endif %}</h3>

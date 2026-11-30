@@ -1,0 +1,46 @@
+{% extends "base.html" %}
+{% macro badge_etat(e) -%}
+<span class="badge {{ {'danger': 'b-depassee', 'attention': 'b-attention', 'ok': 'b-respectee'}.get(e.ton, '') }}">{{ t(e.libelle) }}</span>{% if e.jours and e.code in ('en_retard', 'remis_en_retard') %} <span class="doux">{{ e.jours }} j</span>{% elif e.jours is not none and e.code in ('a_faire', 'en_cours', 'bloque') %} <span class="doux">{{ t('dans') }} {{ e.jours }} j</span>{% endif %}
+{%- endmacro %}
+{% macro table_taches(liste, avec_commission=True) -%}
+<div class="table-boite"><table><tr><th>{{ t('Procédure') }}</th>{% if avec_commission %}<th>{{ t('Commission') }}</th>{% endif %}<th>{{ t('Livrable attendu') }}</th><th>{{ t('Échéance') }}</th><th>{{ t('État') }}</th><th>{{ t('Avancement déclaré') }}</th></tr>
+{% for x in liste %}<tr><td><a href="/commissions/taches/{{ x.id }}" dir="auto">{{ x.titre }}</a></td>
+{% if avec_commission %}<td>{{ x.commission.nom }}</td>{% endif %}
+<td>{{ t(x.mission_info.livrable) }}<div class="doux">{{ x.mission_info.article }}</div></td>
+<td class="nombre">{{ fr(x.etat.objectif) or '—' }}{% if not x.etat.echeance and x.etat.objectif %}<div class="doux">{{ t('fin prévue déclarée') }}</div>{% endif %}</td>
+<td>{{ badge_etat(x.etat) }}{% if x.etat.explication %}<div class="doux">{{ t(x.etat.explication) }}</div>{% endif %}</td>
+<td>{{ 100 if x.etat.code in ('remis', 'remis_en_retard') else x.avancement_pct }} %{% if x.blocage %}<div class="doux"><b>{{ t('Blocage') }}</b> : {{ x.blocage }}</div>{% endif %}</td></tr>
+{% else %}<tr><td colspan="6" class="doux">{{ t('Aucune mission.') }}</td></tr>{% endfor %}
+</table></div>
+{%- endmacro %}
+{% block contenu %}
+<div class="entete-page"><div>
+<h1>{{ t('Espace des commissions') }}</h1>
+<p class="doux">{{ t("Missions de chaque commission sur les procédures, livrables attendus (PV, rapport, avis, décision), échéances avec leur fondement, avancement déclaré et retards. L'application suit les délais et les formes ; elle ne juge pas le contenu des offres ni du rapport.") }}</p>
+</div></div>
+
+<div class="grille-indicateurs">
+  <div class="chiffre"><span class="chiffre-lib">{{ t('Missions suivies') }}</span><span class="chiffre-valeur nombre">{{ global_.total }}</span></div>
+  <div class="chiffre"><span class="chiffre-lib">{{ t('À faire ou en cours') }}</span><span class="chiffre-valeur nombre">{{ global_.en_cours }}</span></div>
+  <div class="chiffre ton-{{ 'danger' if global_.en_retard else 'ok' }}"><span class="chiffre-lib">{{ t('En retard') }}</span><span class="chiffre-valeur nombre">{{ global_.en_retard }}</span>{% if global_.retard_max_jours %}<span class="resume-note">{{ t('jusqu’à') }} {{ global_.retard_max_jours }} j</span>{% endif %}</div>
+  <div class="chiffre ton-{{ 'attention' if global_.bloquees else 'ok' }}"><span class="chiffre-lib">{{ t('Bloquées') }}</span><span class="chiffre-valeur nombre">{{ global_.bloquees }}</span></div>
+  <div class="chiffre"><span class="chiffre-lib">{{ t('Livrables remis à temps') }}</span><span class="chiffre-valeur nombre">{{ (global_.taux_a_temps ~ ' %') if global_.taux_a_temps is not none else '—' }}</span><span class="resume-note">{{ global_.remis }} {{ t('remis') }}</span></div>
+</div>
+
+<h2 id="mes-taches">{{ t('Mes tâches de commission') }}</h2>
+{% if membres_lies %}<div class="carte">{{ table_taches(mes) }}</div>
+{% else %}<div class="carte doux">{{ t("Votre compte n'est lié à aucun membre de commission. Le service des marchés peut le lier depuis la fiche de la commission (colonne « Compte »).") }}</div>{% endif %}
+
+<h2 id="attention">{{ t('Retards et blocages') }}</h2>
+<div class="carte">{{ table_taches(attention) }}</div>
+
+<h2 id="commissions">{{ t('Par commission') }}</h2>
+{% for g in groupes %}{% set i = g.indicateurs %}
+<details class="carte"{{ ' open' if i.en_retard or i.bloquees }}><summary><b>{{ g.commission.nom }}</b> ·
+  {{ i.total }} {{ t('mission(s)') }} · <span class="{{ 'danger-texte' if i.en_retard }}">{{ i.en_retard }} {{ t('en retard') }}</span> · {{ i.bloquees }} {{ t('bloquée(s)') }}{% if i.taux_a_temps is not none %} · {{ i.taux_a_temps }} % {{ t('remis à temps') }}{% endif %}</summary>
+  <p class="doux"><a href="/commissions/{{ g.commission.id }}#dossiers">{{ t('Fiche de la commission') }} →</a></p>
+  {{ table_taches(g.taches, False) }}
+</details>
+{% else %}<div class="carte doux">{{ t("Aucune procédure n'est encore rattachée à ses commissions. Ouvrez une procédure, puis « Commissions chargées ».") }}</div>{% endfor %}
+<p class="doux petit-texte">{{ t(global_.methode) }}</p>
+{% endblock %}

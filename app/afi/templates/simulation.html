@@ -1,0 +1,181 @@
+{% extends "base.html" %}
+{% block contenu %}
+<p class="fil-ariane"><a href="/simulation">← {{ t('Simulation TUNEPS') }}</a></p>
+<h1>{{ reference }} · <span dir="auto">{{ s.objet }}</span></h1>
+<div class="ligne-actions">
+  <span class="badge">{{ t(TYPES[s.type_procedure]) }}</span>
+  <span class="badge">{{ libelle(NATURES.get(s.nature, s.nature)) }}</span>
+  <span class="badge">{{ t('Estimation') }} {{ montant(s.estimation_ttc) }} TTC{% if s.quantite and s.prix_unitaire_ttc %} ({{ s.quantite }} × {{ montant(s.prix_unitaire_ttc) }}){% endif %}</span>
+  <span class="badge b-attention">{{ t('Date simulée') }} : {{ fr(s.date_simulee) }}</span>
+  <a class="badge" href="/portail/avis/S{{ s.id }}" target="_blank" rel="noopener">{{ t('Voir sur le portail simulé') }} ↗</a>
+</div>
+<div class="avert"><b>{{ t('Simulation') }}</b> : {{ t("aucune publication réelle sur TUNEPS ; les entreprises et leurs offres sont fictives. Vous jouez le rôle de la commission : aucune offre n'est retenue ni écartée automatiquement.") }}</div>
+
+<section class="carte frise" aria-label="{{ t('Avancement de la simulation') }}">
+  <ol class="frise-etapes" style="grid-template-columns: repeat({{ ETAPES|length }}, minmax(0, 1fr))">
+    {% for code, lib in ETAPES %}
+    <li class="frise-etape {{ 'faite' if loop.index0 <= ordre else ('courante' if loop.index0 == ordre + 1 else 'a-venir') }}">
+      <span class="frise-point" aria-hidden="true">{% if loop.index0 <= ordre %}<svg viewBox="0 0 24 24"><path d="m6 12.5 4 4 8-9" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>{% else %}{{ loop.index }}{% endif %}</span>
+      <span class="frise-lib">{{ t(lib) }}</span>
+    </li>
+    {% endfor %}
+  </ol>
+</section>
+
+{% set ONGLETS = [('avis', 'Avis'), ('offres', 'Offres'), ('ouverture', 'Ouverture'), ('evaluation', 'Évaluation'), ('attribution', 'Attribution'), ('chronologie', 'Chronologie')] %}
+<nav class="onglets onglets-statiques no-print" aria-label="{{ t('Sections de la simulation') }}">
+  {% for code, lib in ONGLETS %}<a href="/simulation/{{ s.id }}?onglet={{ code }}"{% if onglet == code %} class="actif" aria-current="page"{% endif %}>{{ t(lib) }}</a>{% endfor %}
+</nav>
+
+{% if onglet == 'avis' %}
+<div class="grille2">
+  <div class="carte"><h2>{{ t('Avis publié (simulation)') }}</h2>
+    {% for x in avis_fr %}<p>{{ x }}</p>{% endfor %}
+    <details><summary>{{ t('Version arabe') }}</summary><div dir="rtl" lang="ar">{% for x in avis_ar %}<p>{{ x }}</p>{% endfor %}</div></details>
+  </div>
+  <div class="carte"><h2>{{ t('Données calculées') }}</h2>
+    <table>
+      <tr><th>{{ t('Publication') }}</th><td>{{ fr(s.date_publication) }}</td></tr>
+      <tr><th>{{ t('Date limite et ouverture') }}</th><td><b>{{ fr(s.date_limite) }}</b> à 10:00<div class="doux">{{ article_publicite }}</div>{% if hypothese_publicite %}<div class="doux">{{ t("Hypothèse de l'application, à confirmer par l'AFI.") }}</div>{% endif %}</td></tr>
+      {% if s.urgence %}<tr><th>{{ t('Urgence') }}</th><td>{{ s.motif_urgence }}</td></tr>{% endif %}
+      <tr><th>{{ t('Cautionnement provisoire') }}</th><td>{{ montant(s.caution_provisoire) if s.caution_provisoire else t("dispense (bureaux d'études)") }}<div class="doux">Art. 57 : 0,5 % à 1,5 % de l'estimation</div></td></tr>
+      <tr><th>{{ t('Validité des offres') }}</th><td>{{ s.validite_jours }} {{ t('jours') }}, {{ t("jusqu'au") }} {{ fr(validite_fin) }}<div class="doux">Art. 54 : 60 jours par défaut, 120 au plus</div></td></tr>
+      <tr><th>{{ t("Commission d'ouverture") }}</th><td>{{ t("Commission d'achats (art. 51)") if type_commission == 'achats_simplifiee' else (t("Commission d'ouverture (art. 58)") if type_commission == 'ouverture' else t("Structure désignée par l'acheteur")) }}</td></tr>
+      <tr><th>{{ t('Commission de contrôle') }}</th><td>{% if commission %}{{ commission.organe }}<div class="doux">{{ commission.fondement }}</div>{% else %}{{ t("Avis sur le rapport non simulé pour cette procédure (à vérifier)") }}{% endif %}</td></tr>
+    </table>
+    {% if s.etape == 'publiee' %}{% if peut('saisir_passation') %}
+    <form method="post" action="/simulation/{{ s.id }}/action" class="ligne-actions"><button name="action" value="offres">{{ t('Avancer à la date limite et recevoir les offres') }}</button></form>
+    {% else %}<p class="doux">{{ t(MOTIFS['saisir_passation']) }}</p>{% endif %}{% endif %}
+  </div>
+</div>
+{% endif %}
+
+{% if onglet == 'offres' %}
+<div class="carte"><h2>{{ t('Offres reçues par TUNEPS') }} ({{ offres|length }})</h2>
+<div class="table-boite"><table><tr><th>{{ t('Entreprise (fictive)') }}</th><th>{{ t('Arrivée') }}</th><th class="num">{{ t('Montant lu') }}</th><th class="num">{{ t('Montant corrigé') }}</th><th>{{ t('Validité') }}</th><th>{{ t('Cautionnement') }}</th><th>{{ t('Recevabilité') }}</th></tr>
+{% for o in offres %}{% set r = ctrl[o.id] %}<tr>
+  <td>{{ o.soumissionnaire }}<div class="doux">{{ o.identifiant }} · {{ o.mode_depot }}</div></td>
+  <td class="nombre">{{ o.arrivee|replace('T', ' ') }}</td>
+  <td class="num">{{ montant(o.montant_lu) }}</td><td class="num">{{ montant(o.montant_corrige) }}</td>
+  <td>{{ o.validite_offre }} j</td><td>{{ {'oui': t('joint'), 'non': t('absent'), 'dispense': t('dispensé')}.get(o.caution, o.caution) }}</td>
+  <td><span class="badge {{ {'danger': 'b-depassee', 'attention': 'b-attention', 'info': 'b-attention', 'ok': 'b-respectee'}.get(r.ton, '') }}">{{ t(r.conclusion) }}</span></td>
+</tr>{% else %}<tr><td colspan="7" class="doux">{{ t("Aucune offre : avancez à la date limite (onglet Avis) ou saisissez une offre.") }}</td></tr>{% endfor %}
+</table></div>
+{% if offres and s.etape == 'offres_recues' %}<p class="doux">{{ t("Les anomalies ne sont pas signalées d'avance : repérez-les pendant la séance d'ouverture et l'évaluation.") }}</p>{% endif %}
+</div>
+{% if s.etape in ('publiee', 'offres_recues') and peut('saisir_passation') %}
+<details class="carte"><summary><b>{{ t('Saisir une offre à la main') }}</b></summary>
+<form method="post" action="/simulation/{{ s.id }}/action" class="champs"><input type="hidden" name="action" value="ajouter">
+  <div><label>{{ t('Entreprise (fictive)') }}</label><input type="text" name="soumissionnaire" required></div>
+  <div><label>{{ t('Montant TTC (DT)') }}</label><input type="text" name="montant_lu" inputmode="decimal" required></div>
+  <div><label>{{ t('Arrivée') }}</label><input type="datetime-local" name="arrivee" value="{{ s.date_limite }}T09:00"></div>
+  <div><label>{{ t('Validité (jours)') }}</label><input type="text" name="validite_offre" value="{{ s.validite_jours }}"></div>
+  <div><label>{{ t('Cautionnement provisoire') }}</label><select name="caution"><option value="oui">{{ t('joint') }}</option><option value="non">{{ t('absent') }}</option><option value="dispense">{{ t('dispensé') }}</option></select></div>
+  {% for code, lib, num in PIECES %}<div><label>{{ libelle(lib) }}</label><select name="piece_{{ code }}"><option value="oui">{{ t('jointe') }}</option><option value="non">{{ t('manquante') }}</option></select></div>{% endfor %}
+  <div><button>{{ t("Ajouter l'offre") }}</button></div>
+</form></details>
+{% endif %}
+{% endif %}
+
+{% if onglet == 'ouverture' %}
+<div class="carte"><h2>{{ t("Séance d'ouverture") }}</h2>
+{% if s.date_ouverture %}
+  <p>{{ t('Séance tenue le') }} {{ fr(s.date_ouverture) }} ; {{ t('convocation du') }} {{ fr(s.date_convocation) }} ; {{ s.membres_presents }} {{ t('présents sur') }} {{ s.nb_membres }}{{ ', ' ~ t('président présent') if s.president_present else ', ' ~ t('président absent') }}.</p>
+  <div class="table-boite"><table><tr><th>{{ t('Point contrôlé') }}</th><th>{{ t('État') }}</th><th>{{ t('Source') }}</th><th>{{ t('Détail') }}</th></tr>
+  {% for c in constats_seance %}<tr><td>{{ libelle(c.point) }}</td><td><span class="badge {{ {'conforme': 'b-respectee', 'anomalie': 'b-depassee'}.get(c.etat, 'b-attention') }}">{{ libelle(c.etat) }}</span></td><td class="doux">{{ epure(c.source) }}</td><td>{{ epure(c.detail) }}</td></tr>{% endfor %}
+  </table></div>
+  <h3>{{ t('Recevabilité des offres') }}</h3>
+  {% for o in offres %}{% set r = ctrl[o.id] %}
+  <details class="carte"><summary><b>{{ o.soumissionnaire }}</b> · <span class="badge {{ {'danger': 'b-depassee', 'attention': 'b-attention', 'info': 'b-attention', 'ok': 'b-respectee'}.get(r.ton, '') }}">{{ t(r.conclusion) }}</span></summary>
+    <div class="table-boite"><table><tr><th>{{ t('Point') }}</th><th>{{ t('Résultat') }}</th><th>{{ t('Détail') }}</th><th>{{ t('Source') }}</th></tr>
+    {% for p in r.points %}<tr><td>{{ t(p.point) }}</td><td>{{ t(p.libelle) }}</td><td>{{ p.detail }}</td><td class="doux">{{ p.source }}</td></tr>{% endfor %}</table></div>
+  </details>{% endfor %}
+{% elif s.etape == 'offres_recues' %}
+  <p class="doux">{{ t("La séance se tient le jour de la date limite") }} ({{ fr(s.date_limite) }}). {{ t("Les membres sont convoqués trois jours ouvrables au moins avant.") }}
+  {% if type_commission == 'achats_simplifiee' %}{{ t("Commission d'achats : au moins quatre membres, tous présents (art. 51, texte initial ; point P-19).") }}{% elif type_commission == 'ouverture' %}{{ t("Commission d'ouverture : quorum à la majorité des membres, dont le président (art. 58).") }}{% endif %}</p>
+  {% if peut('saisir_passation') %}<form method="post" action="/simulation/{{ s.id }}/action" class="champs"><input type="hidden" name="action" value="seance">
+    <div><label>{{ t('Date de convocation') }}</label><input type="date" name="convocation" value="{{ conv_defaut }}"></div>
+    <div><label>{{ t('Nombre de membres') }}</label><input type="text" name="nb_membres" value="{{ 4 if type_commission == 'achats_simplifiee' else 3 }}"></div>
+    <div><label>{{ t('Membres présents') }}</label><input type="text" name="presents" value="{{ 4 if type_commission == 'achats_simplifiee' else 3 }}"></div>
+    <div><label><input type="checkbox" name="president" value="1" checked> {{ t('Président présent') }}</label></div>
+    <div><button>{{ t('Tenir la séance et ouvrir les offres') }}</button></div>
+  </form>{% else %}<p class="doux">{{ t(MOTIFS['saisir_passation']) }}</p>{% endif %}
+{% else %}<p class="doux">{{ t("Recevez d'abord les offres (onglet Avis).") }}</p>{% endif %}
+</div>
+{% endif %}
+
+{% if onglet == 'evaluation' %}
+{% if syn and s.date_ouverture %}
+<div class="carte"><h2>{{ t('Évaluation et décisions de la commission') }}</h2>
+<p class="doux">{{ t("Classement financier des offres non écartées, à titre indicatif : la proposition d'attribution reste celle de la commission, selon la méthodologie du cahier des charges.") }}</p>
+<div class="table-boite"><table><tr><th>{{ t('Entreprise') }}</th><th class="num">{{ t('Montant retenu') }}</th><th>{{ t('Rang') }}</th><th>{{ t('Constats') }}</th><th>{{ t('Décision') }}</th></tr>
+{% for x in syn %}{% for l in x.offres %}{% set o = (offres|selectattr('id', 'equalto', l.offre.id)|list)[0] %}{% set r = ctrl[o.id] %}<tr>
+  <td>{{ o.soumissionnaire }}</td><td class="num">{{ montant(l.montant) }}</td><td>{{ '—' if r.ton == 'danger' else (l.rang_financier or '—') }}</td>
+  <td>{% for p in r.points if p.resultat in ('rejet', 'ecart', 'regulariser') %}<div><span class="badge {{ 'b-depassee' if p.resultat == 'rejet' else 'b-attention' }}">{{ t(p.libelle) }}</span> {{ t(p.point) }}</div>{% endfor %}
+      {% for f in l.financier if f.gravite %}<div class="doux">{{ f.point }} : {{ f.constat }}</div>{% endfor %}
+      {% if o.precisions %}<div class="doux"><b>{{ t('Précisions (art. 65)') }}</b> : {{ o.precisions }}</div>{% endif %}</td>
+  <td>{% if o.decision %}<b>{{ t('retenue') if o.decision == 'retenue' else t('écartée') }}</b>{% if o.motif_decision %}<div class="doux">{{ o.motif_decision }}</div>{% endif %}
+      {% elif s.etape == 'ouverture' and peut('saisir_passation') %}
+      {% if r.points|selectattr('resultat', 'equalto', 'regulariser')|list %}<form method="post" action="/simulation/{{ s.id }}/action" class="ligne-actions"><input type="hidden" name="action" value="delai"><input type="hidden" name="offre" value="{{ o.id }}"><input type="text" name="jours" value="5" size="2" aria-label="{{ t('jours') }}"><button class="petit second">{{ t('Accorder un délai (art. 60)') }}</button></form>{% endif %}
+      {% if oab.get(o.id) and not o.precisions %}<form method="post" action="/simulation/{{ s.id }}/action"><input type="hidden" name="action" value="precisions"><input type="hidden" name="offre" value="{{ o.id }}"><button class="petit second">{{ t('Demander des précisions (art. 65)') }}</button></form>{% endif %}
+      <form method="post" action="/simulation/{{ s.id }}/action" class="ligne-actions"><input type="hidden" name="action" value="decider"><input type="hidden" name="offre" value="{{ o.id }}">
+        <input type="text" name="motif" placeholder="{{ t('Motif (obligatoire pour écarter)') }}" aria-label="{{ t('Motif') }}">
+        {% if r.ton != 'danger' and not r.points|selectattr('resultat', 'equalto', 'regulariser')|list %}<button class="petit" name="decision" value="retenue">{{ t('Retenir') }}</button>{% endif %}<button class="petit second" name="decision" value="ecartee">{{ t('Écarter') }}</button></form>
+      {% else %}—{% endif %}</td>
+</tr>{% endfor %}{% endfor %}
+</table></div>
+{% if s.etape == 'ouverture' and not peut('saisir_passation') %}<p class="doux">{{ t(MOTIFS['saisir_passation']) }}</p>{% endif %}
+{% if s.etape == 'ouverture' and peut('saisir_passation') %}
+<form method="post" action="/simulation/{{ s.id }}/action" class="ligne-actions"><input type="hidden" name="action" value="rapport">
+  <label>{{ t('Date du rapport') }} <input type="date" name="date" value="{{ s.date_simulee }}"></label><button>{{ t("Établir le projet de rapport (art. 67)") }}</button></form>
+{% endif %}
+</div>
+{% if rapport %}<details class="carte" open><summary><b>{{ t("Projet de rapport d'évaluation") }}</b></summary><pre class="passage" dir="auto">{{ rapport }}</pre></details>{% endif %}
+{% else %}<div class="carte doux">{{ t("L'évaluation commence après la séance d'ouverture.") }}</div>{% endif %}
+{% endif %}
+
+{% if onglet == 'attribution' %}
+<div class="carte"><h2>{{ t('Avis, attribution, signature et notification') }}</h2>
+{% set retenues = offres|selectattr('decision', 'equalto', 'retenue')|list %}
+<table>
+  <tr><th>{{ t("Rapport d'évaluation") }}</th><td>{{ fr(s.date_rapport) or '—' }}</td></tr>
+  <tr><th>{{ t('Avis de la commission de contrôle') }}</th><td>{% if commission %}{{ (fr(s.date_avis_commission) ~ ' · ' ~ s.avis_commission) if s.date_avis_commission else '—' }}<div class="doux">{{ commission.organe }} · Art. 72 : 20 jours à compter du dossier complet</div>{% else %}{{ t('non simulé pour cette procédure') }}{% endif %}</td></tr>
+  <tr><th>{{ t('Résultat publié') }}</th><td>{{ fr(s.date_publication_resultat) or '—' }}{% if s.attributaire_id %} · {{ (offres|selectattr('id', 'equalto', s.attributaire_id)|list)[0].soumissionnaire }}{% endif %}</td></tr>
+  <tr><th>{{ t('Signature') }}</th><td>{{ fr(s.date_signature) or '—' }}{% if sig_mini and not s.date_signature %}<div class="doux">{{ t('au plus tôt le') }} {{ fr(sig_mini) }} (art. 74 : 5 jours ouvrables)</div>{% endif %}</td></tr>
+  <tr><th>{{ t('Notification') }}</th><td>{{ fr(s.date_notification) or '—' }}</td></tr>
+  <tr><th>{{ t('Fin de validité des offres') }}</th><td>{{ fr(validite_fin) }}</td></tr>
+</table>
+{% if s.etape == 'rapport' and commission %}{% if peut('saisir_passation') %}
+<form method="post" action="/simulation/{{ s.id }}/action" class="champs"><input type="hidden" name="action" value="avis">
+  <div><label>{{ t("Date de l'avis") }}</label><input type="date" name="date" value="{{ s.date_simulee }}"></div>
+  <div><label>{{ t('Avis') }}</label><select name="avis"><option value="favorable">{{ t('favorable') }}</option><option value="reserves">{{ t('favorable avec réserves') }}</option><option value="defavorable">{{ t('défavorable') }}</option></select></div>
+  <div><button>{{ t("Enregistrer l'avis (simulation)") }}</button></div></form>{% else %}<p class="doux">{{ t(MOTIFS['saisir_passation']) }}</p>{% endif %}
+{% elif s.etape == 'avis' and s.avis_commission != 'defavorable' %}{% if peut('signer_marche') %}
+<form method="post" action="/simulation/{{ s.id }}/action" class="champs"><input type="hidden" name="action" value="resultat">
+  <div class="large"><label>{{ t('Attributaire proposé par la commission') }}</label><select name="offre">{% for o in retenues|sort(attribute='montant_corrige') %}<option value="{{ o.id }}">{{ o.soumissionnaire }} · {{ montant(o.montant_corrige) }}</option>{% endfor %}</select></div>
+  <div><label>{{ t('Date de publication du résultat') }}</label><input type="date" name="date" value="{{ s.date_simulee }}"></div>
+  <div><button>{{ t('Publier le résultat sur TUNEPS (simulation, art. 73)') }}</button></div></form>{% else %}<p class="doux">{{ t(MOTIFS['signer_marche']) }}</p>{% endif %}
+{% elif s.etape == 'attribuee' %}{% if peut('signer_marche') %}
+<form method="post" action="/simulation/{{ s.id }}/action" class="ligne-actions"><input type="hidden" name="action" value="signer">
+  <label>{{ t('Date de signature') }} <input type="date" name="date" value="{{ sig_mini }}"></label><button>{{ t('Signer le marché (simulation)') }}</button></form>{% else %}<p class="doux">{{ t(MOTIFS['signer_marche']) }}</p>{% endif %}
+{% elif s.etape == 'signee' %}{% if peut('signer_marche') %}
+<form method="post" action="/simulation/{{ s.id }}/action" class="ligne-actions"><input type="hidden" name="action" value="notifier">
+  <label>{{ t('Date de notification') }} <input type="date" name="date" value="{{ s.date_signature }}"></label><button>{{ t('Notifier le marché (simulation)') }}</button></form>{% else %}<p class="doux">{{ t(MOTIFS['signer_marche']) }}</p>{% endif %}
+{% elif s.etape == 'notifiee' %}<div class="message">{{ t('Passation simulée terminée : le marché est notifié.') }}</div>
+{% elif s.etape in ('publiee', 'offres_recues', 'ouverture') %}<p class="doux">{{ t("Établissez d'abord le rapport d'évaluation (onglet Évaluation).") }}</p>{% endif %}
+</div>
+{% endif %}
+
+{% if onglet == 'chronologie' %}
+<div class="carte"><h2>{{ t('Chronologie et contrôles') }}</h2>
+<div class="table-boite"><table><tr><th>{{ t('Date simulée') }}</th><th>{{ t('État') }}</th><th>{{ t('Événement') }}</th><th>{{ t('Source') }}</th></tr>
+{% for e in chrono %}<tr><td class="nombre">{{ fr(e.date_simulee) }}</td>
+  <td><span class="badge {{ {'conforme': 'b-respectee', 'ecart': 'b-depassee'}.get(e.etat, '') }}">{{ {'conforme': t('conforme'), 'ecart': t('écart'), 'info': t('info')}.get(e.etat, e.etat) }}</span></td>
+  <td>{{ e.texte }}</td><td class="doux">{{ e.article }}</td></tr>{% endfor %}
+</table></div></div>
+{% endif %}
+
+<details class="no-print"><summary class="doux">{{ t('Supprimer la simulation') }}</summary>
+<form method="post" action="/simulation/{{ s.id }}/action" class="ligne-actions">
+  <button class="petit second" name="action" value="supprimer">{{ t('Confirmer la suppression') }}</button></form></details>
+{% endblock %}

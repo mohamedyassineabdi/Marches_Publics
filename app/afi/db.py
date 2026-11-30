@@ -279,6 +279,36 @@ CREATE TABLE IF NOT EXISTS besoins (
     date_besoin TEXT, delai_execution_jours INTEGER, justification TEXT DEFAULT '', proposition TEXT DEFAULT '',
     statut TEXT DEFAULT 'exprime', plan_ligne_id INTEGER, procedure_id INTEGER, cree_par TEXT, cree_le TEXT);
 
+-- Espace des commissions : mission de chaque commission sur une procedure, livrable attendu, avancement declare.
+CREATE TABLE IF NOT EXISTS commission_taches (id INTEGER PRIMARY KEY, procedure_id INTEGER NOT NULL REFERENCES procedures(id)
+    ON DELETE CASCADE, commission_id INTEGER NOT NULL REFERENCES commissions(id), mission TEXT NOT NULL,
+    statut TEXT DEFAULT 'a_faire', avancement_pct INTEGER DEFAULT 0, blocage TEXT DEFAULT '', fin_prevue TEXT,
+    piece_id INTEGER, date_livrable TEXT, depose_par TEXT, depose_le TEXT, cree_par TEXT, cree_le TEXT,
+    UNIQUE(procedure_id, mission));
+CREATE TABLE IF NOT EXISTS commission_avancements (id INTEGER PRIMARY KEY, tache_id INTEGER NOT NULL
+    REFERENCES commission_taches(id) ON DELETE CASCADE, date TEXT, utilisateur TEXT, statut TEXT, avancement_pct INTEGER,
+    blocage TEXT DEFAULT '', fin_prevue TEXT, commentaire TEXT DEFAULT '');
+CREATE INDEX IF NOT EXISTS i_taches_com ON commission_taches(commission_id);
+
+-- Simulation TUNEPS : donnees fictives, isolees des procedures reelles (aucune lecture par le moteur d'alertes,
+-- le tableau de bord, l'API ni les notifications).
+CREATE TABLE IF NOT EXISTS sim_procedures (id INTEGER PRIMARY KEY, cree_par TEXT, cree_le TEXT, objet TEXT, nature TEXT,
+    quantite INTEGER, prix_unitaire_ttc REAL, estimation_ttc REAL, lots INTEGER DEFAULT 1, type_procedure TEXT,
+    urgence INTEGER DEFAULT 0, motif_urgence TEXT DEFAULT '', caution_provisoire REAL, validite_jours INTEGER DEFAULT 60,
+    date_simulee TEXT, date_publication TEXT, date_limite TEXT, date_convocation TEXT, nb_membres INTEGER,
+    membres_presents INTEGER, president_present INTEGER, date_ouverture TEXT, date_rapport TEXT,
+    date_avis_commission TEXT, avis_commission TEXT DEFAULT '', date_publication_resultat TEXT, date_signature TEXT,
+    date_notification TEXT, attributaire_id INTEGER, etape TEXT DEFAULT 'publiee', graine INTEGER);
+CREATE TABLE IF NOT EXISTS sim_offres (id INTEGER PRIMARY KEY, sim_id INTEGER NOT NULL, lot INTEGER DEFAULT 1,
+    soumissionnaire TEXT, identifiant TEXT, mode_depot TEXT DEFAULT 'TUNEPS (en ligne)', arrivee TEXT, montant_lu REAL,
+    montant_corrige REAL, validite_offre INTEGER, caution TEXT, couverture TEXT DEFAULT 'totale',
+    cahier_signe TEXT DEFAULT 'oui', pieces TEXT DEFAULT '{}', anomalie_prevue TEXT DEFAULT '', precisions TEXT DEFAULT '',
+    decision TEXT DEFAULT '', motif_decision TEXT DEFAULT '', genere INTEGER DEFAULT 0);
+CREATE TABLE IF NOT EXISTS sim_evenements (id INTEGER PRIMARY KEY, sim_id INTEGER NOT NULL, date_simulee TEXT,
+    etape TEXT, texte TEXT, article TEXT DEFAULT '', etat TEXT DEFAULT 'info', utilisateur TEXT, cree_le TEXT);
+CREATE INDEX IF NOT EXISTS i_sim_offres ON sim_offres(sim_id);
+CREATE INDEX IF NOT EXISTS i_sim_evt ON sim_evenements(sim_id);
+
 CREATE INDEX IF NOT EXISTS i_pieces_objet ON pieces(objet, objet_id);
 CREATE INDEX IF NOT EXISTS i_passages_doc ON passages(document_id);
 CREATE INDEX IF NOT EXISTS i_evt_proc ON evenements(procedure_id);
@@ -345,6 +375,7 @@ MIGRATIONS = [
     ("avenants", "changement_nature", "INTEGER DEFAULT 0"),
     ("evenements", "date_limite", "TEXT"),
     ("utilisateurs", "acces_restreint", "INTEGER DEFAULT 0"),
+    ("membres_commission", "login", "TEXT DEFAULT ''"),
 ]
 
 

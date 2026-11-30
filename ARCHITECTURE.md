@@ -1,5 +1,10 @@
 # Dossier d'architecture : Agent IA des marchés publics de l'AFI
 
+> **Mise à jour du 29/11/2026** : la version de référence, avec les schémas, est `Architecture_Agent_IA_AFI.pdf`
+> (assistant unique Zayd, modèle de secours Groq, simulation TUNEPS et portail simulé, espace des commissions). Ce fichier
+> reste utile pour le modèle de données (section 6) ; les sections 1 et 3 décrivent encore trois assistants, remplacés
+> depuis par Zayd seul.
+
 Version du 27/11/2026. Livrable T0.2 / LIV-01, à relire par l'AFI. Le modèle de données (section 6) est généré à partir
 de la base par `outils/architecture.py`.
 

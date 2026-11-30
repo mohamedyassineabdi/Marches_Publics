@@ -183,8 +183,11 @@ def installer(app, page, exiger, retour, utilisateur, valeurs_formulaire, TPL):
                         "ON p.id=s.procedure_id WHERE s.commission_id=? ORDER BY s.date DESC", cid)
         for s in sea:
             s["controles"] = controles.controle_seance(s, c, {"date_limite_offres": s["date_limite_offres"]} if s["date_limite_offres"] else None)
+        from . import acces, suivi_commissions as sc
+        taches_com = sc.taches([cid], vis=acces.visibles(u))
         return page(request, "commission.html", _u=u, c=c, membres=membres, seances=sea, problemes=controles.controle_commission(c, membres),
-                    F_MEMBRE=F_MEMBRE, F_SEANCE=F_SEANCE,
+                    F_MEMBRE=F_MEMBRE, F_SEANCE=F_SEANCE, taches_com=taches_com, indic=sc.indicateurs(taches_com),
+                    comptes=db.lignes("SELECT login, nom FROM utilisateurs WHERE actif=1 ORDER BY nom"),
                     procedures=db.lignes("SELECT id, reference, objet FROM procedures ORDER BY annee DESC, numero"))
 
     @app.post("/commissions/{cid}")

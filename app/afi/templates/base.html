@@ -25,7 +25,7 @@
 <div class="app">
   <aside class="lateral" id="lateral" aria-label="{{ t('Navigation') }}">
     <div class="filet-afi" aria-hidden="true"></div>
-    <a class="logo-afi" href="/" title="{{ t('Tableau de bord') }}"><img src="/static/logo-afi.png" width="128" alt="AFI · Agence Foncière Industrielle · الوكالة العقارية الصناعية"></a>
+    <a class="logo-afi" href="/" title="{{ t('Tableau de bord') }}"><img class="logo-clair" src="/static/logo-afi.png" width="128" alt="AFI · Agence Foncière Industrielle · الوكالة العقارية الصناعية"><img class="logo-sombre" src="/static/logo-afi-sombre.png" width="128" alt="" aria-hidden="true"></a>
     <div class="app-nom">{{ t('Marches publics') }}</div>
     <nav>
       <details class="nav-groupe g-pilotage" data-groupe="pilotage" open>
@@ -35,16 +35,19 @@
         {{ lien('/plan', 'Plan annuel', ['/plan', '/projets']) }}
         {{ lien('/scenarios', 'Scenarios DG') }}
       </details>
-      <details class="nav-groupe g-passation" data-groupe="passation" open>
+      <details class="nav-groupe g-passation" data-groupe="passation">
         <summary class="nav-titre">{{ t('Marches') }}</summary>
         {{ lien('/procedures', 'Procedures') }}
         {{ lien('/marches', 'Marches') }}
-        {{ lien('/commissions', 'Commissions') }}
+        {{ lien('/commissions', 'Commissions', ['/commissions']) }}
+        {{ lien('/espace-commissions', 'Espace des commissions') }}
         {{ lien('/calendrier', 'Calendrier des commissions') }}
         {{ lien('/besoins', 'Besoins et programmation') }}
+        {% if peut('assistant') %}{{ lien('/simulation', 'Simulation TUNEPS') }}
+        <a href="/portail" target="_blank" rel="noopener">{{ t('Portail simulé (avis et offres)') }} ↗</a>{% endif %}
         {{ lien('/entreprises', 'Entreprises') }}
       </details>
-      <details class="nav-groupe g-juridique" data-groupe="juridique" open>
+      <details class="nav-groupe g-juridique" data-groupe="juridique">
         <summary class="nav-titre">{{ t('Juridique') }}</summary>
         {{ lien('/assistant', 'Assistant') }}
         {{ lien('/referentiel', 'Referentiel') }}
