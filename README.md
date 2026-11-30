@@ -67,6 +67,7 @@ Marches_Publics/
 ├── corpus/                    Référentiel documentaire (textes, CCAG, guides, modèles), indexé au démarrage
 ├── outils/                    Scripts d'exploitation : OCR, anonymisation, recette, tâche planifiée
 ├── depot_manuel/              Documents déposés à la main pour le référentiel
+├── donnees/afi.db             Copie de la base de données (voir section 4, étape 4)
 ├── as .xlsx, المخطط التقديري ….xlsx   Fichiers Excel de suivi et plan prévisionnel, importés au premier lancement
 ├── Lancer l'application.bat   Lanceur Windows (double-clic)
 ├── .env.exemple               Modèle du fichier de configuration (sans valeurs)
@@ -126,6 +127,26 @@ Renseigner au minimum `GEMINI_API_KEY`. Les variables possibles :
 Le fichier `.env` est exclu du dépôt par `.gitignore`. Ne jamais le versionner ni le partager. Les variables
 d'environnement Windows du même nom ont priorité sur `.env`.
 
+### Étape 4 : reprendre la base de données fournie (facultatif)
+
+Le dépôt contient `donnees/afi.db`, une copie de la base du 30/11/2026 : 38 procédures, 51 lots, 5 comptes
+utilisateurs, 5 simulations, le journal et l'historique de l'assistant. Pour démarrer avec ces données plutôt
+qu'avec une base vide, la copier **avant le premier lancement** à l'emplacement attendu par l'application :
+
+```powershell
+New-Item -ItemType Directory -Force "$env:LOCALAPPDATA\afi-agent\donnees" | Out-Null
+Copy-Item donnees\afi.db "$env:LOCALAPPDATA\afi-agent\donnees\afi.db"
+```
+
+L'application travaille sur cette copie, jamais sur le fichier du dépôt. Sans cette étape, elle crée une base neuve et
+importe les fichiers Excel.
+
+À savoir sur cette copie :
+- le secret de session en a été retiré ; un nouveau est créé automatiquement au premier démarrage ;
+- les comptes existants sont conservés avec leurs mots de passe (hachés). Le fichier `premier_mot_de_passe.txt`
+  n'est pas créé, puisque des comptes existent déjà : se connecter avec un compte connu ;
+- aucune pièce jointe ni clé de chiffrement n'est fournie.
+
 ## 5. Lancer l'application
 
 **Méthode simple :** double-cliquer sur **`Lancer l'application.bat`**. Une fenêtre noire s'ouvre (la laisser ouverte)
@@ -144,6 +165,9 @@ Au **premier lancement**, l'application :
 3. importe les fichiers Excel de la racine du projet ;
 4. indexe le référentiel documentaire `corpus/` (une à deux minutes) ;
 5. crée le compte administrateur (section 6).
+
+Si la base fournie a été reprise (section 4, étape 4), seule l'étape 2 s'exécute : la base contient déjà les tables,
+les données importées, l'index et les comptes.
 
 Les lancements suivants sont immédiats. Pour arrêter : fermer la fenêtre ou `Ctrl+C`.
 
@@ -212,7 +236,8 @@ Procédure complète : [INSTALLATION_SERVEUR.md](INSTALLATION_SERVEUR.md). En r�
 | Élément | Emplacement par défaut | Dans le dépôt ? |
 |---|---|---|
 | Code, corpus, documentation | Dossier du projet | Oui |
-| Base SQLite `afi.db` | `%LOCALAPPDATA%\afi-agent\donnees\` (ou `AFI_DONNEES`) | **Non** |
+| Base SQLite `afi.db` en service | `%LOCALAPPDATA%\afi-agent\donnees\` (ou `AFI_DONNEES`) | **Non** |
+| Copie de la base au 30/11/2026, sans secret de session | `donnees/afi.db` | Oui |
 | Pièces jointes chiffrées | `…\donnees\pieces\` | **Non** |
 | Clé de chiffrement des pièces | `…\donnees\cle_pieces.key` (ou `AFI_CLE_PIECES`) | **Non** |
 | Sauvegardes quotidiennes | `…\donnees\sauvegardes\` (30 dernières) | **Non** |

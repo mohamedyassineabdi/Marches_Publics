@@ -12,3 +12,5 @@ venv/
 *.db-journal
 *.key
 premier_mot_de_passe.txt
+# Exception : copie de la base livrée avec le projet (sans secret de session)
+!donnees/afi.db
